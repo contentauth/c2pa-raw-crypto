@@ -64,9 +64,6 @@ implementations require **`unstable_post_quantum`**, including when using OpenSS
 Without it, ML-DSA variants and constants are absent, parsing/deserialization
 rejects their names, and OID-based validator selection returns `None`.
 ESP is available through the existing backends without this flag.
-The earlier, unreleased `ml_dsa` feature in this PR is replaced by `unstable_post_quantum`;
-there is no compatibility alias. Unlike that earlier gate, `unstable_post_quantum` does not
-enable `rust_native_crypto`.
 
 ESP retains its own algorithm identity, even though it uses the existing ECDSA
 primitives. Both signing and verification require exactly P-256/SHA-256,
