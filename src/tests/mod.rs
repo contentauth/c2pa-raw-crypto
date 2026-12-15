@@ -19,18 +19,18 @@
 #![allow(clippy::unwrap_used)]
 
 mod esp;
-#[cfg(feature = "unstable")]
+#[cfg(feature = "unstable_post_quantum")]
 mod ml_dsa;
 mod signers;
 mod validators;
 
-#[cfg(not(feature = "unstable"))]
+#[cfg(not(feature = "unstable_post_quantum"))]
 #[test]
 #[cfg_attr(
     all(target_arch = "wasm32", not(target_os = "wasi")),
     wasm_bindgen_test::wasm_bindgen_test
 )]
-fn ml_dsa_oids_require_unstable() {
+fn ml_dsa_oids_require_unstable_post_quantum() {
     for parameter_set in [0x11, 0x12, 0x13] {
         let bytes = [
             0x60,

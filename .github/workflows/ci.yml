@@ -46,8 +46,8 @@ jobs:
             flags: --no-default-features --features rust_native_crypto
           - name: openssl
             flags: --no-default-features --features openssl
-          - name: openssl-unstable
-            flags: --no-default-features --features openssl,unstable
+          - name: openssl-unstable-post-quantum
+            flags: --no-default-features --features openssl,unstable_post_quantum
           - name: all-features
             flags: --all-features
 
@@ -421,8 +421,8 @@ jobs:
             flags: --no-default-features
           - name: rust-native
             flags: --no-default-features --features rust_native_crypto
-          - name: unstable
-            flags: --no-default-features --features rust_native_crypto,unstable
+          - name: unstable-post-quantum
+            flags: --no-default-features --features rust_native_crypto,unstable_post_quantum
 
     steps:
       - name: Checkout repository
@@ -485,8 +485,8 @@ jobs:
             flags: --no-default-features
           - name: rust-native
             flags: --no-default-features --features rust_native_crypto
-          - name: unstable
-            flags: --no-default-features --features rust_native_crypto,unstable
+          - name: unstable-post-quantum
+            flags: --no-default-features --features rust_native_crypto,unstable_post_quantum
 
     steps:
       - name: Checkout repository

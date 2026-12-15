@@ -30,7 +30,7 @@ rust_native_crypto = [
 ]
 serde = ["dep:serde"]
 # Opt-in unstable post-quantum algorithms on either backend; selects no backend.
-unstable = ["dep:ml-dsa"]
+unstable_post_quantum = ["dep:ml-dsa"]
 
 [dependencies]
 const-hex = "1.14"

@@ -72,11 +72,11 @@ pub fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignature
 /// available (including when no cryptography backend was enabled at build
 /// time).
 ///
-/// With `unstable` enabled, pure ML-DSA signature OIDs identify the complete
-/// algorithm. Without it, ML-DSA OIDs return `None`. For these OIDs,
-/// `hash_alg` is ignored, not applied as an external prehash. This function
-/// selects a raw validator; it does not check certificate AlgorithmIdentifier
-/// parameters or certificate-chain policy.
+/// With `unstable_post_quantum` enabled, pure ML-DSA signature OIDs identify
+/// the complete algorithm. Without it, ML-DSA OIDs return `None`. For these
+/// OIDs, `hash_alg` is ignored, not applied as an external prehash. This
+/// function selects a raw validator; it does not check certificate
+/// AlgorithmIdentifier parameters or certificate-chain policy.
 pub fn validator_for_sig_and_hash_algs(
     sig_alg: &Oid,
     hash_alg: &Oid,
