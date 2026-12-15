@@ -18,6 +18,8 @@ use crate::{RawSigner, RawSignerError, SigningAlg};
 
 mod ecdsa_signer;
 mod ed25519_signer;
+#[cfg(feature = "ml_dsa")]
+mod ml_dsa_signer;
 mod rsa_signer;
 
 /// Returns a built-in [`RawSigner`] instance using the provided private key.
@@ -36,9 +38,29 @@ pub(crate) fn signer_from_private_key(
             rsa_signer::RsaSigner::from_private_key(private_key, alg)?,
         )),
 
-        SigningAlg::Es256 | SigningAlg::Es384 | SigningAlg::Es512 => Ok(Box::new(
-            ecdsa_signer::EcdsaSigner::from_private_key(private_key, alg)?,
-        )),
+        SigningAlg::Es256
+        | SigningAlg::Es384
+        | SigningAlg::Es512
+        | SigningAlg::Esp256
+        | SigningAlg::Esp384
+        | SigningAlg::Esp512 => Ok(Box::new(ecdsa_signer::EcdsaSigner::from_private_key(
+            private_key,
+            alg,
+        )?)),
+        SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => {
+            #[cfg(feature = "ml_dsa")]
+            {
+                let algorithm = crate::ml_dsa::MlDsaAlgorithm::from_signing_alg(alg)
+                    .ok_or(RawSignerError::UnsupportedAlgorithm(alg))?;
+                Ok(Box::new(ml_dsa_signer::MlDsaSigner::from_private_key(
+                    private_key,
+                    algorithm,
+                )?))
+            }
+
+            #[cfg(not(feature = "ml_dsa"))]
+            Err(RawSignerError::UnsupportedAlgorithm(alg))
+        }
     }
 }
 

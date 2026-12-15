@@ -22,12 +22,6 @@ use zeroize::ZeroizeOnDrop;
 
 use crate::{RawSigner, RawSignerError, SigningAlg};
 
-enum EcdsaSigningAlg {
-    Es256,
-    Es384,
-    Es512,
-}
-
 /// Holds the ECDSA private key. Each variant wraps a curve-specific
 /// `SigningKey`, all of which are zeroized when this value is dropped.
 #[derive(ZeroizeOnDrop)]
@@ -46,7 +40,7 @@ pub(crate) enum EcdsaSigningKey {
 pub(crate) struct EcdsaSigner {
     // `alg` carries no secret material, so it is skipped when zeroizing.
     #[zeroize(skip)]
-    alg: EcdsaSigningAlg,
+    alg: SigningAlg,
     signing_key: EcdsaSigningKey,
 }
 
@@ -59,32 +53,32 @@ impl EcdsaSigner {
             RawSignerError::InvalidSigningCredentials(format!("invalid private key: {e}"))
         })?;
 
-        let (signing_key, alg) = match algorithm {
-            SigningAlg::Es256 => {
+        let signing_key = match algorithm {
+            SigningAlg::Es256 | SigningAlg::Esp256 => {
                 let key = P256SigningKey::from_pkcs8_pem(private_key_pem).map_err(|e| {
                     RawSignerError::InvalidSigningCredentials(format!(
                         "invalid ES256 private key: {e}"
                     ))
                 })?;
-                (EcdsaSigningKey::Es256(key), EcdsaSigningAlg::Es256)
+                EcdsaSigningKey::Es256(key)
             }
 
-            SigningAlg::Es384 => {
+            SigningAlg::Es384 | SigningAlg::Esp384 => {
                 let key = P384SigningKey::from_pkcs8_pem(private_key_pem).map_err(|e| {
                     RawSignerError::InvalidSigningCredentials(format!(
                         "invalid ES384 private key: {e}"
                     ))
                 })?;
-                (EcdsaSigningKey::Es384(key), EcdsaSigningAlg::Es384)
+                EcdsaSigningKey::Es384(key)
             }
 
-            SigningAlg::Es512 => {
+            SigningAlg::Es512 | SigningAlg::Esp512 => {
                 let key = P512SigningKey::from_pkcs8_pem(private_key_pem).map_err(|e| {
                     RawSignerError::InvalidSigningCredentials(format!(
                         "invalid ES512 private key: {e}"
                     ))
                 })?;
-                (EcdsaSigningKey::Es512(key), EcdsaSigningAlg::Es512)
+                EcdsaSigningKey::Es512(key)
             }
 
             _ => {
@@ -94,7 +88,10 @@ impl EcdsaSigner {
             }
         };
 
-        Ok(EcdsaSigner { alg, signing_key })
+        Ok(EcdsaSigner {
+            alg: algorithm,
+            signing_key,
+        })
     }
 }
 
@@ -119,20 +116,16 @@ impl RawSigner for EcdsaSigner {
     }
 
     fn alg(&self) -> SigningAlg {
-        match self.alg {
-            EcdsaSigningAlg::Es256 => SigningAlg::Es256,
-            EcdsaSigningAlg::Es384 => SigningAlg::Es384,
-            EcdsaSigningAlg::Es512 => SigningAlg::Es512,
-        }
+        self.alg
     }
 
     fn max_signature_size(&self) -> usize {
         // An ECDSA signature in IEEE P1363 (r‖s) form is twice the curve's field
         // size: 64 bytes for ES256, 96 for ES384, 132 for ES512.
-        match self.alg {
-            EcdsaSigningAlg::Es256 => 64,
-            EcdsaSigningAlg::Es384 => 96,
-            EcdsaSigningAlg::Es512 => 132,
+        match self.signing_key {
+            EcdsaSigningKey::Es256(_) => 64,
+            EcdsaSigningKey::Es384(_) => 96,
+            EcdsaSigningKey::Es512(_) => 132,
         }
     }
 }

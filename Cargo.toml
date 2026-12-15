@@ -14,6 +14,8 @@ version = "0.3.0"
 
 [features]
 default = ["rust_native_crypto", "serde"]
+# Opt-in: the RustCrypto ML-DSA implementation has not been independently audited.
+ml_dsa = ["rust_native_crypto", "dep:ml-dsa"]
 # Unsupported on all wasm32 targets; enabling it there is a compile-time error.
 openssl = ["dep:openssl", "dep:curve25519-dalek"]
 rust_native_crypto = [
@@ -33,7 +35,7 @@ serde = ["dep:serde"]
 [dependencies]
 const-hex = "1.14"
 curve25519-dalek = { version = "5.0.0", optional = true }
-pkcs8 = "0.10.2"
+pkcs8 = { version = "0.10.2", features = ["pem"] }
 serde = { version = "1.0.225", features = ["derive"], optional = true }
 spki = "0.7.3"
 thiserror = "2.0.17"
@@ -66,10 +68,15 @@ pkcs1 = { version = "0.7.5", optional = true }
 rand = { version = "0.8.5", optional = true }
 rsa = { version = "0.9.10", features = ["sha2"], optional = true }
 sha2 = { version = "0.11.0", optional = true }
+ml-dsa = { version = "0.1.3", default-features = false, features = [
+  "alloc",
+  "pkcs8",
+  "zeroize",
+], optional = true }
 
 # OpenSSL is unavailable on wasm32; lib.rs explicitly rejects the feature there.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-openssl = { version = "0.10.78", features = ["vendored"], optional = true }
+openssl = { version = "0.10.82", features = ["vendored"], optional = true }
 
 # `rand` (used by the rust-native RSA signer) pulls in `getrandom`, which needs
 # its `js` backend to build for wasm32-unknown-unknown.
@@ -83,6 +90,7 @@ getrandom04 = { package = "getrandom", version = "0.4", features = [
 [dev-dependencies]
 bcder = "0.7.3"
 rasn = "0.29.0"
+serde_test = "1.0"
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]
 wasm-bindgen-test = "0.3.55"

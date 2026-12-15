@@ -14,6 +14,9 @@ It deliberately stays narrow: it knows nothing about COSE framing, RFC 3161 time
 Crate capabilities are available via Cargo feature flags:
 
 - **`rust_native_crypto`** (enabled by default) — pure-Rust crates.
+- **`ml_dsa`** (disabled by default) — Rust-native ML-DSA signing and validation;
+  also enables `rust_native_crypto`. Opt-in because the upstream `ml-dsa`
+  implementation has not been independently audited.
 - **`openssl`** — a vendored OpenSSL implementation. **Unsupported on all `wasm32` targets**, including browser Wasm and WASI; enabling it there is a compile-time error.
 - **`serde`** (enabled by default) — `Serialize` and `Deserialize` support for `SigningAlg`.
 
@@ -39,6 +42,76 @@ feature unification.
 | `--all-features` | Rust-native backend (OpenSSL also compiled) | Compile-time error |
 
 Enabling neither is allowed (e.g. when only the type definitions are needed, or when signing is delegated to a remote service and no validation is performed); in that case the built-in signer/validator constructors report an error / return `None` at runtime.
+
+### C2PA 2.5 raw signature algorithms
+
+The existing signer and validator traits also support these algorithms from
+[C2PA 2.5 section 12.3.1](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html):
+
+| `SigningAlg` | Parse / display name | COSE ID (reference only) | Raw signature bytes |
+| --- | --- | --- | --- |
+| `Esp256` | `esp256` | -9 | 64 |
+| `Esp384` | `esp384` | -51 | 96 |
+| `Esp512` | `esp512` | -52 | 132 |
+| `MlDsa44` | `ml-dsa-44` | -48 | 2420 |
+| `MlDsa65` | `ml-dsa-65` | -49 | 3309 |
+| `MlDsa87` | `ml-dsa-87` | -50 | 4627 |
+
+ESP retains its own algorithm identity, even though it uses the existing ECDSA
+primitives. Both signing and verification require exactly P-256/SHA-256,
+P-384/SHA-384, or P-521/SHA-512 respectively
+([RFC 9864](https://www.rfc-editor.org/rfc/rfc9864.html)).
+Legacy ES/PS/Ed25519 behavior is unchanged. ECDSA signing produces P1363;
+verification continues accepting DER or P1363 signatures.
+
+ML-DSA is **pure FIPS 204 with an empty context**, as required by
+[RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html), not HashML-DSA
+or an externally prehashed operation. Pass the original message to `sign` and
+`validate`, not its digest. Rust-native signing uses the permitted deterministic
+variant; OpenSSL uses its default randomized signing.
+
+Private keys are unencrypted PEM PKCS#8 (`PRIVATE KEY`); public keys are DER
+SPKI. The exact ML-DSA parameter-set OID and key size are checked, and
+AlgorithmIdentifier parameters (including NULL) are rejected.
+[RFC 9881](https://www.rfc-editor.org/rfc/rfc9881.html) permits seed,
+expanded, and combined private-key encodings. RustCrypto 0.1.3 safely imports
+**only seed-form PKCS#8**; expanded and combined encodings return an explicit
+credential error. Its deprecated expanded-key decoder is deliberately not
+used because it warns of panics on malformed keys. The OpenSSL backend
+supports all three RFC encodings and rejects inconsistent combined keys.
+Legacy bare-key encodings accepted by some providers are not accepted here.
+RFC 9964's AKP 32-byte seed representation is a different container, not a
+restriction of the RFC 9881 formats and not an input accepted by this API.
+Private-key buffers created by this crate are zeroized on drop; OpenSSL owns
+and clears its private-key allocations.
+
+| Backend selection | ESP | ML-DSA |
+| --- | --- | --- |
+| Default Rust-native | Yes | Explicitly unavailable |
+| `--features ml_dsa` | Yes | Yes, seed-form private keys only |
+| `--no-default-features --features openssl` | Yes | Yes, OpenSSL 3.5+ required |
+| Rust-native + OpenSSL, without `ml_dsa` | Yes, Rust-native | Explicitly unavailable; no fallback |
+| `--all-features` (non-Wasm only) | Yes, Rust-native | Yes, Rust-native seed-form only |
+| No backend | Unavailable | Unavailable |
+
+Unavailable signing returns `UnsupportedAlgorithm` (or `NoCryptoBackend` with
+no backend); validator factories return `None`. Provider/key failures remain
+explicit errors, never a request to try another backend. The resolved vendored
+OpenSSL used for qualification was 3.6.3. ML-DSA requires OpenSSL 3.5+;
+overriding vendoring requires OpenSSL 3.x to build the name-based key checks,
+and older 3.x libraries report ML-DSA unavailable.
+
+The RustCrypto implementation [explicitly warns it has never been independently
+audited](https://docs.rs/ml-dsa/0.1.3/ml_dsa/). The opt-in is not a security
+certification, and FIPS 204 algorithm support does not imply a FIPS-validated
+module. A team security review and deployment qualification remain necessary.
+
+`SigningAlg` was already `#[non_exhaustive]` in 0.3.0 and remains so.
+Downstream matches must retain a fallback arm. Existing serialized algorithm
+names are unchanged; new ML-DSA variants serialize as `ml-dsa-44`,
+`ml-dsa-65`, and `ml-dsa-87`. Deserialization remains case-insensitive.
+No COSE IDs, certificate parsing, certificate-chain policy, PKI refactoring,
+or SDK end-to-end integration are implemented by this addition.
 
 ### RustCrypto dependency compatibility
 

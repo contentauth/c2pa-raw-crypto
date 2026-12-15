@@ -24,6 +24,10 @@ use crate::{
 
 /// Validate raw signatures with one of the ECDSA signature algorithms.
 pub(crate) enum EcdsaValidator {
+    Esp256,
+    Esp384,
+    Esp512,
+
     /// ECDSA with SHA-256
     Es256,
 
@@ -42,19 +46,19 @@ impl RawSignatureValidator for EcdsaValidator {
         public_key: &[u8],
     ) -> Result<(), RawSignatureValidationError> {
         let digest = match self {
-            EcdsaValidator::Es256 => {
+            EcdsaValidator::Es256 | EcdsaValidator::Esp256 => {
                 let mut hasher = Sha256::new();
                 hasher.update(data);
                 hasher.finalize().to_vec()
             }
 
-            EcdsaValidator::Es384 => {
+            EcdsaValidator::Es384 | EcdsaValidator::Esp384 => {
                 let mut hasher = Sha384::new();
                 hasher.update(data);
                 hasher.finalize().to_vec()
             }
 
-            EcdsaValidator::Es512 => {
+            EcdsaValidator::Es512 | EcdsaValidator::Esp512 => {
                 let mut hasher = Sha512::new();
                 hasher.update(data);
                 hasher.finalize().to_vec()
@@ -65,17 +69,40 @@ impl RawSignatureValidator for EcdsaValidator {
         let curve = ec_curve_from_public_key_der(public_key)
             .ok_or(RawSignatureValidationError::InvalidPublicKey)?;
 
-        // Requires fixed-size P1363 signature.
-        let adjusted_sig = match der_to_p1363(sig, curve.p1363_sig_len()) {
-            Ok(p1363) => p1363,
-            Err(_) => sig.to_vec(),
+        let is_esp = matches!(self, Self::Esp256 | Self::Esp384 | Self::Esp512);
+
+        if is_esp
+            && !matches!(
+                (self, &curve),
+                (Self::Esp256, EcdsaCurve::P256)
+                    | (Self::Esp384, EcdsaCurve::P384)
+                    | (Self::Esp512, EcdsaCurve::P521)
+            )
+        {
+            return Err(RawSignatureValidationError::InvalidPublicKey);
+        }
+
+        let is_esp_der = is_esp && sig.len() != curve.p1363_sig_len();
+
+        let adjusted_sig = if is_esp {
+            sig.to_vec()
+        } else {
+            // Preserve legacy ES conversion; ESP uses the strict curve decoder.
+            match der_to_p1363(sig, curve.p1363_sig_len()) {
+                Ok(p1363) => p1363,
+                Err(_) => sig.to_vec(),
+            }
         };
 
         let result = match curve {
             EcdsaCurve::P256 => {
                 use p256::pkcs8::DecodePublicKey;
-                let signature = EcdsaSignature::from_slice(&adjusted_sig)
-                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
+                let signature = if is_esp_der {
+                    EcdsaSignature::from_der(&adjusted_sig)
+                } else {
+                    EcdsaSignature::from_slice(&adjusted_sig)
+                }
+                .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
 
                 let vk = P256VerifyingKey::from_public_key_der(public_key)
                     .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
@@ -85,8 +112,12 @@ impl RawSignatureValidator for EcdsaValidator {
 
             EcdsaCurve::P384 => {
                 use p384::pkcs8::DecodePublicKey;
-                let signature = EcdsaSignature::from_slice(&adjusted_sig)
-                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
+                let signature = if is_esp_der {
+                    EcdsaSignature::from_der(&adjusted_sig)
+                } else {
+                    EcdsaSignature::from_slice(&adjusted_sig)
+                }
+                .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
 
                 let vk = P384VerifyingKey::from_public_key_der(public_key)
                     .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
@@ -96,8 +127,12 @@ impl RawSignatureValidator for EcdsaValidator {
 
             EcdsaCurve::P521 => {
                 use p521::pkcs8::DecodePublicKey;
-                let signature = EcdsaSignature::from_slice(&adjusted_sig)
-                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
+                let signature = if is_esp_der {
+                    EcdsaSignature::from_der(&adjusted_sig)
+                } else {
+                    EcdsaSignature::from_slice(&adjusted_sig)
+                }
+                .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
 
                 let vk = P521VerifyingKey::from_public_key_der(public_key)
                     .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;

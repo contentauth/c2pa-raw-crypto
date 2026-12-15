@@ -18,6 +18,7 @@ use crate::{RawSigner, RawSignerError, SigningAlg};
 
 mod ecdsa_signer;
 mod ed25519_signer;
+mod ml_dsa_signer;
 mod rsa_signer;
 
 /// Returns a built-in [`RawSigner`] instance using using OpenSSL's
@@ -29,9 +30,24 @@ pub(crate) fn signer_from_private_key(
     alg: SigningAlg,
 ) -> Result<Box<dyn RawSigner + Send + Sync>, RawSignerError> {
     match alg {
-        SigningAlg::Es256 | SigningAlg::Es384 | SigningAlg::Es512 => Ok(Box::new(
-            ecdsa_signer::EcdsaSigner::from_private_key(private_key, alg)?,
-        )),
+        SigningAlg::Es256
+        | SigningAlg::Es384
+        | SigningAlg::Es512
+        | SigningAlg::Esp256
+        | SigningAlg::Esp384
+        | SigningAlg::Esp512 => Ok(Box::new(ecdsa_signer::EcdsaSigner::from_private_key(
+            private_key,
+            alg,
+        )?)),
+
+        SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => {
+            let alg = crate::ml_dsa::MlDsaAlgorithm::from_signing_alg(alg)
+                .ok_or(RawSignerError::UnsupportedAlgorithm(alg))?;
+            Ok(Box::new(ml_dsa_signer::MlDsaSigner::from_private_key(
+                private_key,
+                alg,
+            )?))
+        }
 
         SigningAlg::Ed25519 => Ok(Box::new(ed25519_signer::Ed25519Signer::from_private_key(
             private_key,
