@@ -136,7 +136,6 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use bcder::Oid;
-    use rasn::types::OctetString;
     #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
     use wasm_bindgen_test::wasm_bindgen_test;
 
@@ -363,18 +362,13 @@ mod tests {
 
     // Argh. Different Oid types across different crates, so we have to construct
     // our own constants here.
-    const RSA_OID: Oid<OctetString> = bcder::Oid(OctetString::from_static(&[
-        42, 134, 72, 134, 247, 13, 1, 1, 1,
-    ]));
+    const RSA_OID: Oid<&'static [u8]> = bcder::Oid(&[42, 134, 72, 134, 247, 13, 1, 1, 1]);
 
-    const SHA256_OID: Oid<OctetString> =
-        bcder::Oid(OctetString::from_static(&[96, 134, 72, 1, 101, 3, 4, 2, 1]));
+    const SHA256_OID: Oid<&'static [u8]> = bcder::Oid(&[96, 134, 72, 1, 101, 3, 4, 2, 1]);
 
-    const SHA384_OID: Oid<OctetString> =
-        bcder::Oid(OctetString::from_static(&[96, 134, 72, 1, 101, 3, 4, 2, 2]));
+    const SHA384_OID: Oid<&'static [u8]> = bcder::Oid(&[96, 134, 72, 1, 101, 3, 4, 2, 2]);
 
-    const SHA512_OID: Oid<OctetString> =
-        bcder::Oid(OctetString::from_static(&[96, 134, 72, 1, 101, 3, 4, 2, 3]));
+    const SHA512_OID: Oid<&'static [u8]> = bcder::Oid(&[96, 134, 72, 1, 101, 3, 4, 2, 3]);
 
     #[test]
     #[cfg_attr(

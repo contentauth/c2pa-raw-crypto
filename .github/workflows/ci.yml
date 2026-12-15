@@ -298,7 +298,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository ||
       contains(github.event.pull_request.labels.*.name, 'safe to test')
 
-    runs-on: macos-14
+    runs-on: macos-15
 
     strategy:
       fail-fast: false
@@ -326,9 +326,11 @@ jobs:
 
       - name: Install cargo-dinghy
         run: |
-          VERSION=0.8.1
+          VERSION=0.8.4
           URL="https://github.com/sonos/dinghy/releases/download/${VERSION}/cargo-dinghy-macos-${VERSION}.tgz"
+          mkdir -p ~/.cargo/bin
           wget -O - "$URL" | tar -xz --strip-components=1 -C ~/.cargo/bin
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Check cargo-dinghy version.
         run: cargo dinghy --version
@@ -364,7 +366,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository ||
       contains(github.event.pull_request.labels.*.name, 'safe to test')
 
-    runs-on: macos-14
+    runs-on: macos-15
 
     strategy:
       fail-fast: false
@@ -499,7 +501,9 @@ jobs:
 
       - name: Install wasmtime
         run: |
-          curl https://wasmtime.dev/install.sh -sSf | bash
+          curl -fsSL https://wasmtime.dev/install.sh -o "$RUNNER_TEMP/wasmtime-install.sh"
+          bash "$RUNNER_TEMP/wasmtime-install.sh" --version v48.0.11
+          "$HOME/.wasmtime/bin/wasmtime" --version
           echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
 
       - name: Install clang
