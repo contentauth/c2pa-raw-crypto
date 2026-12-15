@@ -495,7 +495,9 @@ jobs:
 
       - name: Install wasmtime
         run: |
-          curl https://wasmtime.dev/install.sh -sSf | bash
+          curl -fsSL https://wasmtime.dev/install.sh -o "$RUNNER_TEMP/wasmtime-install.sh"
+          bash "$RUNNER_TEMP/wasmtime-install.sh" --version v48.0.11
+          "$HOME/.wasmtime/bin/wasmtime" --version
           echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
 
       - name: Install clang
