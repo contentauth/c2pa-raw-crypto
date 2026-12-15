@@ -18,7 +18,7 @@ use crate::{RawSigner, RawSignerError, SigningAlg};
 
 mod ecdsa_signer;
 mod ed25519_signer;
-#[cfg(feature = "ml_dsa")]
+#[cfg(feature = "unstable")]
 mod ml_dsa_signer;
 mod rsa_signer;
 
@@ -47,19 +47,14 @@ pub(crate) fn signer_from_private_key(
             private_key,
             alg,
         )?)),
+        #[cfg(feature = "unstable")]
         SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => {
-            #[cfg(feature = "ml_dsa")]
-            {
-                let algorithm = crate::ml_dsa::MlDsaAlgorithm::from_signing_alg(alg)
-                    .ok_or(RawSignerError::UnsupportedAlgorithm(alg))?;
-                Ok(Box::new(ml_dsa_signer::MlDsaSigner::from_private_key(
-                    private_key,
-                    algorithm,
-                )?))
-            }
-
-            #[cfg(not(feature = "ml_dsa"))]
-            Err(RawSignerError::UnsupportedAlgorithm(alg))
+            let algorithm = crate::ml_dsa::MlDsaAlgorithm::from_signing_alg(alg)
+                .ok_or(RawSignerError::UnsupportedAlgorithm(alg))?;
+            Ok(Box::new(ml_dsa_signer::MlDsaSigner::from_private_key(
+                private_key,
+                algorithm,
+            )?))
         }
     }
 }

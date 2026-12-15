@@ -14,8 +14,6 @@ version = "0.3.0"
 
 [features]
 default = ["rust_native_crypto", "serde"]
-# Opt-in: the RustCrypto ML-DSA implementation has not been independently audited.
-ml_dsa = ["rust_native_crypto", "dep:ml-dsa"]
 # Unsupported on all wasm32 targets; enabling it there is a compile-time error.
 openssl = ["dep:openssl", "dep:curve25519-dalek"]
 rust_native_crypto = [
@@ -31,6 +29,8 @@ rust_native_crypto = [
   "dep:sha2",
 ]
 serde = ["dep:serde"]
+# Opt-in unstable post-quantum algorithms on either backend; selects no backend.
+unstable = ["dep:ml-dsa"]
 
 [dependencies]
 const-hex = "1.14"
@@ -45,6 +45,11 @@ zeroize = { version = "1.8", features = ["derive"] }
 # Keep ECDSA and all three curves on the same signature/elliptic-curve generation.
 ecdsa = { version = "0.17.0", default-features = false, optional = true }
 ed25519-dalek = { version = "3.0.0", features = ["pem"], optional = true }
+ml-dsa = { version = "0.1.3", default-features = false, features = [
+  "alloc",
+  "pkcs8",
+  "zeroize",
+], optional = true }
 p256 = { version = "0.14.0", default-features = false, features = [
   "arithmetic",
   "ecdsa",
@@ -68,11 +73,6 @@ pkcs1 = { version = "0.7.5", optional = true }
 rand = { version = "0.8.5", optional = true }
 rsa = { version = "0.9.10", features = ["sha2"], optional = true }
 sha2 = { version = "0.11.0", optional = true }
-ml-dsa = { version = "0.1.3", default-features = false, features = [
-  "alloc",
-  "pkcs8",
-  "zeroize",
-], optional = true }
 
 # OpenSSL is unavailable on wasm32; lib.rs explicitly rejects the feature there.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

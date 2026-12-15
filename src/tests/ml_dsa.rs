@@ -15,10 +15,7 @@ const CASES: [(SigningAlg, Oid<'static>, usize); 3] = [
     (SigningAlg::MlDsa87, ML_DSA_87_OID, 4627),
 ];
 
-const ENABLED: bool = cfg!(any(
-    feature = "ml_dsa",
-    all(feature = "openssl", not(feature = "rust_native_crypto"))
-));
+const ENABLED: bool = cfg!(any(feature = "rust_native_crypto", feature = "openssl"));
 
 // Deliberately public, fixed test seed; never use these keys outside tests.
 fn seed_pem(oid: Oid<'_>) -> zeroize::Zeroizing<String> {
@@ -65,8 +62,6 @@ fn ml_dsa_feature_selection() {
 
         if ENABLED {
             assert_eq!(signer.unwrap().alg(), alg);
-        } else if cfg!(feature = "rust_native_crypto") {
-            assert!(matches!(signer, Err(RawSignerError::UnsupportedAlgorithm(a)) if a == alg));
         } else {
             assert!(matches!(signer, Err(RawSignerError::NoCryptoBackend)));
         }
@@ -77,9 +72,9 @@ fn ml_dsa_feature_selection() {
     assert!(validator_for_sig_and_hash_algs(&hash_ml_dsa, &SHA256_OID).is_none());
 }
 
-#[cfg(any(feature = "ml_dsa", feature = "openssl"))]
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
 fn public_key(alg: SigningAlg, pem: &str) -> Vec<u8> {
-    #[cfg(feature = "ml_dsa")]
+    #[cfg(feature = "rust_native_crypto")]
     {
         use ml_dsa::{
             Keypair, MlDsa44, MlDsa65, MlDsa87, SigningKey,
@@ -115,7 +110,7 @@ fn public_key(alg: SigningAlg, pem: &str) -> Vec<u8> {
         }
     }
 
-    #[cfg(not(feature = "ml_dsa"))]
+    #[cfg(not(feature = "rust_native_crypto"))]
     {
         let _ = alg;
         let _lock = crate::OpenSslMutex::acquire().unwrap();
@@ -126,7 +121,7 @@ fn public_key(alg: SigningAlg, pem: &str) -> Vec<u8> {
     }
 }
 
-#[cfg(any(feature = "ml_dsa", feature = "openssl"))]
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
 #[test]
 #[cfg_attr(
     all(target_arch = "wasm32", not(target_os = "wasi")),
@@ -223,7 +218,11 @@ fn ml_dsa_roundtrip_and_rejections() {
     }
 }
 
-#[cfg(all(feature = "ml_dsa", feature = "openssl", not(target_arch = "wasm32")))]
+#[cfg(all(
+    feature = "rust_native_crypto",
+    feature = "openssl",
+    not(target_arch = "wasm32")
+))]
 #[test]
 fn ml_dsa_independent_backend_interoperability() {
     for (alg, oid, _) in CASES {
@@ -259,7 +258,7 @@ fn ml_dsa_independent_backend_interoperability() {
     }
 }
 
-#[cfg(any(feature = "ml_dsa", feature = "openssl"))]
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
 #[test]
 #[cfg_attr(
     all(target_arch = "wasm32", not(target_os = "wasi")),
@@ -327,7 +326,7 @@ fn ml_dsa_expanded_and_both_key_encodings() {
                 .validate(&sig, b"expanded key", &public)
                 .unwrap();
 
-            #[cfg(feature = "ml_dsa")]
+            #[cfg(feature = "rust_native_crypto")]
             assert!(
                 crate::rust_native::signers::signer_from_private_key(pem.as_bytes(), alg).is_err()
             );
@@ -346,7 +345,7 @@ fn ml_dsa_expanded_and_both_key_encodings() {
     }
 }
 
-#[cfg(any(feature = "ml_dsa", feature = "openssl"))]
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
 #[test]
 #[cfg_attr(
     all(target_arch = "wasm32", not(target_os = "wasi")),

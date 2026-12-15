@@ -22,9 +22,12 @@ pub(crate) use ecdsa_validator::EcdsaValidator;
 mod ed25519_validator;
 pub(crate) use ed25519_validator::Ed25519Validator;
 
+#[cfg(feature = "unstable")]
 mod ml_dsa_validator;
+#[cfg(feature = "unstable")]
 use ml_dsa_validator::MlDsaValidator;
 
+#[cfg(feature = "unstable")]
 use crate::ml_dsa::MlDsaAlgorithm;
 
 mod rsa_legacy_validator;
@@ -39,6 +42,7 @@ pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSi
         SigningAlg::Esp256 => Some(Box::new(EcdsaValidator::Esp256)),
         SigningAlg::Esp384 => Some(Box::new(EcdsaValidator::Esp384)),
         SigningAlg::Esp512 => Some(Box::new(EcdsaValidator::Esp512)),
+        #[cfg(feature = "unstable")]
         SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => {
             if !crate::openssl::ml_dsa_supported() {
                 return None;
@@ -64,6 +68,7 @@ pub(crate) fn validator_for_sig_and_hash_algs(
     hash_alg: &[u8],
 ) -> Option<Box<dyn RawSignatureValidator>> {
     // Pure ML-DSA identifies its own hashing; hash_alg is not an external prehash.
+    #[cfg(feature = "unstable")]
     if let Some(alg) = MlDsaAlgorithm::from_oid(sig_alg) {
         if !crate::openssl::ml_dsa_supported() {
             return None;

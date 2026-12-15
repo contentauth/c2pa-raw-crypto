@@ -14,9 +14,11 @@ It deliberately stays narrow: it knows nothing about COSE framing, RFC 3161 time
 Crate capabilities are available via Cargo feature flags:
 
 - **`rust_native_crypto`** (enabled by default) — pure-Rust crates.
-- **`ml_dsa`** (disabled by default) — Rust-native ML-DSA signing and validation;
-  also enables `rust_native_crypto`. Opt-in because the upstream `ml-dsa`
-  implementation has not been independently audited.
+- **`unstable`** (disabled by default) — exposes post-quantum ML-DSA algorithms
+  for either backend. This selects **no backend**; use default features or
+  explicitly enable `rust_native_crypto` or `openssl`. These algorithms and
+  their APIs are unstable; the RustCrypto implementation has not been
+  independently audited.
 - **`openssl`** — a vendored OpenSSL implementation. **Unsupported on all `wasm32` targets**, including browser Wasm and WASI; enabling it there is a compile-time error.
 - **`serde`** (enabled by default) — `Serialize` and `Deserialize` support for `SigningAlg`.
 
@@ -57,6 +59,15 @@ The existing signer and validator traits also support these algorithms from
 | `MlDsa65` | `ml-dsa-65` | -49 | 3309 |
 | `MlDsa87` | `ml-dsa-87` | -50 | 4627 |
 
+All ML-DSA variants, parsing/Serde names, public OID constants, and backend
+implementations require **`unstable`**, including when using OpenSSL.
+Without it, ML-DSA variants and constants are absent, parsing/deserialization
+rejects their names, and OID-based validator selection returns `None`.
+ESP is available through the existing backends without this flag.
+The earlier, unreleased `ml_dsa` feature in this PR is replaced by `unstable`;
+there is no compatibility alias. Unlike that earlier gate, `unstable` does not
+enable `rust_native_crypto`.
+
 ESP retains its own algorithm identity, even though it uses the existing ECDSA
 primitives. Both signing and verification require exactly P-256/SHA-256,
 P-384/SHA-384, or P-521/SHA-512 respectively
@@ -87,28 +98,31 @@ and clears its private-key allocations.
 
 | Backend selection | ESP | ML-DSA |
 | --- | --- | --- |
-| Default Rust-native | Yes | Explicitly unavailable |
-| `--features ml_dsa` | Yes | Yes, seed-form private keys only |
-| `--no-default-features --features openssl` | Yes | Yes, OpenSSL 3.5+ required |
-| Rust-native + OpenSSL, without `ml_dsa` | Yes, Rust-native | Explicitly unavailable; no fallback |
+| Default Rust-native | Yes | Hidden |
+| `--features unstable` | Yes | Yes, seed-form private keys only |
+| `--no-default-features --features openssl` | Yes | Hidden |
+| `--no-default-features --features openssl,unstable` | Yes | Yes, OpenSSL 3.5+ required |
+| Rust-native + OpenSSL, without `unstable` | Yes, Rust-native | Hidden on both backends |
 | `--all-features` (non-Wasm only) | Yes, Rust-native | Yes, Rust-native seed-form only |
-| No backend | Unavailable | Unavailable |
+| `--no-default-features --features unstable` | Unavailable | Types exposed; no backend |
 
-Unavailable signing returns `UnsupportedAlgorithm` (or `NoCryptoBackend` with
-no backend); validator factories return `None`. Provider/key failures remain
+With no backend, signing returns `NoCryptoBackend` and validator factories
+return `None`, even with `unstable`. With the gate enabled, an unsupported
+OpenSSL version returns `UnsupportedAlgorithm` / `None`. Provider/key failures remain
 explicit errors, never a request to try another backend. The resolved vendored
-OpenSSL used for qualification was 3.6.3. ML-DSA requires OpenSSL 3.5+;
-overriding vendoring requires OpenSSL 3.x to build the name-based key checks,
-and older 3.x libraries report ML-DSA unavailable.
+OpenSSL used for qualification was 3.6.3. ML-DSA requires OpenSSL 3.5+.
+With `unstable`, overriding vendoring requires OpenSSL 3.x to build the
+name-based key checks, and older 3.x libraries report ML-DSA unavailable.
 
 The RustCrypto implementation [explicitly warns it has never been independently
-audited](https://docs.rs/ml-dsa/0.1.3/ml_dsa/). The opt-in is not a security
-certification, and FIPS 204 algorithm support does not imply a FIPS-validated
-module. A team security review and deployment qualification remain necessary.
+audited](https://docs.rs/ml-dsa/0.1.3/ml_dsa/). The unstable opt-in on either
+backend is not a security certification, and FIPS 204 algorithm support does
+not imply a FIPS-validated module. A team security review and deployment
+qualification remain necessary.
 
 `SigningAlg` was already `#[non_exhaustive]` in 0.3.0 and remains so.
 Downstream matches must retain a fallback arm. Existing serialized algorithm
-names are unchanged; new ML-DSA variants serialize as `ml-dsa-44`,
+names are unchanged; with `unstable`, new ML-DSA variants serialize as `ml-dsa-44`,
 `ml-dsa-65`, and `ml-dsa-87`. Deserialization remains case-insensitive.
 No COSE IDs, certificate parsing, certificate-chain policy, PKI refactoring,
 or SDK end-to-end integration are implemented by this addition.

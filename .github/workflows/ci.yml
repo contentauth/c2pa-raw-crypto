@@ -37,8 +37,8 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
         rust_version: [stable, 1.96.0]
-        # Every feature-flag combination is exercised on each locally-compiled
-        # platform. OpenSSL builds fine here (vendored), so all four combos run.
+        # Cover both stable and unstable algorithm availability; all-features
+        # also exercises Rust-native precedence with both backends compiled.
         features:
           - name: no-features
             flags: --no-default-features
@@ -46,6 +46,8 @@ jobs:
             flags: --no-default-features --features rust_native_crypto
           - name: openssl
             flags: --no-default-features --features openssl
+          - name: openssl-unstable
+            flags: --no-default-features --features openssl,unstable
           - name: all-features
             flags: --all-features
 
@@ -417,8 +419,8 @@ jobs:
             flags: --no-default-features
           - name: rust-native
             flags: --no-default-features --features rust_native_crypto
-          - name: ml-dsa
-            flags: --no-default-features --features ml_dsa
+          - name: unstable
+            flags: --no-default-features --features rust_native_crypto,unstable
 
     steps:
       - name: Checkout repository
@@ -481,8 +483,8 @@ jobs:
             flags: --no-default-features
           - name: rust-native
             flags: --no-default-features --features rust_native_crypto
-          - name: ml-dsa
-            flags: --no-default-features --features ml_dsa
+          - name: unstable
+            flags: --no-default-features --features rust_native_crypto,unstable
 
     steps:
       - name: Checkout repository

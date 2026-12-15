@@ -19,6 +19,32 @@
 #![allow(clippy::unwrap_used)]
 
 mod esp;
+#[cfg(feature = "unstable")]
 mod ml_dsa;
 mod signers;
 mod validators;
+
+#[cfg(not(feature = "unstable"))]
+#[test]
+#[cfg_attr(
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    wasm_bindgen_test::wasm_bindgen_test
+)]
+fn ml_dsa_oids_require_unstable() {
+    for parameter_set in [0x11, 0x12, 0x13] {
+        let bytes = [
+            0x60,
+            0x86,
+            0x48,
+            0x01,
+            0x65,
+            0x03,
+            0x04,
+            0x03,
+            parameter_set,
+        ];
+        let oid = crate::Oid::new(&bytes);
+
+        assert!(crate::validator_for_sig_and_hash_algs(&oid, &crate::oids::SHA256_OID).is_none());
+    }
+}

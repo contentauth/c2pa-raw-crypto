@@ -54,7 +54,10 @@ pub use oid::Oid;
 
 pub mod oids;
 
-#[cfg(any(feature = "ml_dsa", feature = "openssl"))]
+#[cfg(all(
+    feature = "unstable",
+    any(feature = "rust_native_crypto", feature = "openssl")
+))]
 mod ml_dsa;
 
 // On non-wasm32 targets, the OpenSSL backend is *compiled* whenever `openssl`

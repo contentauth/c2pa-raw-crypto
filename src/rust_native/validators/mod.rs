@@ -28,12 +28,12 @@ pub(crate) use rsa_legacy_validator::RsaLegacyValidator;
 mod rsa_validator;
 pub(crate) use rsa_validator::RsaValidator;
 
-#[cfg(feature = "ml_dsa")]
+#[cfg(feature = "unstable")]
 mod ml_dsa_validator;
-#[cfg(feature = "ml_dsa")]
+#[cfg(feature = "unstable")]
 use ml_dsa_validator::MlDsaValidator;
 
-#[cfg(feature = "ml_dsa")]
+#[cfg(feature = "unstable")]
 use crate::ml_dsa::MlDsaAlgorithm;
 
 /// Returns a validator for the given signing algorithm.
@@ -42,17 +42,10 @@ pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSi
         SigningAlg::Esp256 => Some(Box::new(EcdsaValidator::Esp256)),
         SigningAlg::Esp384 => Some(Box::new(EcdsaValidator::Esp384)),
         SigningAlg::Esp512 => Some(Box::new(EcdsaValidator::Esp512)),
-        SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => {
-            #[cfg(feature = "ml_dsa")]
-            {
-                Some(Box::new(MlDsaValidator(MlDsaAlgorithm::from_signing_alg(
-                    alg,
-                )?)))
-            }
-
-            #[cfg(not(feature = "ml_dsa"))]
-            None
-        }
+        #[cfg(feature = "unstable")]
+        SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => Some(Box::new(
+            MlDsaValidator(MlDsaAlgorithm::from_signing_alg(alg)?),
+        )),
         SigningAlg::Ed25519 => Some(Box::new(Ed25519Validator {})),
         SigningAlg::Ps256 => Some(Box::new(RsaValidator::Ps256)),
         SigningAlg::Ps384 => Some(Box::new(RsaValidator::Ps384)),
@@ -70,7 +63,7 @@ pub(crate) fn validator_for_sig_and_hash_algs(
     sig_alg: &[u8],
     hash_alg: &[u8],
 ) -> Option<Box<dyn RawSignatureValidator>> {
-    #[cfg(feature = "ml_dsa")]
+    #[cfg(feature = "unstable")]
     if let Some(alg) = MlDsaAlgorithm::from_oid(sig_alg) {
         return Some(Box::new(MlDsaValidator(alg)));
     }
