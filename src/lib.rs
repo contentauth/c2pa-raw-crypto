@@ -55,7 +55,7 @@ pub use oid::Oid;
 pub mod oids;
 
 #[cfg(all(
-    feature = "unstable_post_quantum",
+    feature = "unstable_ml_dsa",
     any(feature = "rust_native_crypto", feature = "openssl")
 ))]
 mod ml_dsa;

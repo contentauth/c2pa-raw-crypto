@@ -14,7 +14,7 @@ It deliberately stays narrow: it knows nothing about COSE framing, RFC 3161 time
 Crate capabilities are available via Cargo feature flags:
 
 - **`rust_native_crypto`** (enabled by default) — pure-Rust crates.
-- **`unstable_post_quantum`** (disabled by default) — exposes post-quantum ML-DSA algorithms
+- **`unstable_ml_dsa`** (disabled by default) — exposes post-quantum ML-DSA algorithms
   for either backend. This selects **no backend**; use default features or
   explicitly enable `rust_native_crypto` or `openssl`. These algorithms and
   their APIs are unstable; the RustCrypto implementation has not been
@@ -60,7 +60,7 @@ The existing signer and validator traits also support these algorithms from
 | `MlDsa87` | `ml-dsa-87` | -50 | 4627 |
 
 All ML-DSA variants, parsing/Serde names, public OID constants, and backend
-implementations require **`unstable_post_quantum`**, including when using OpenSSL.
+implementations require **`unstable_ml_dsa`**, including when using OpenSSL.
 Without it, ML-DSA variants and constants are absent, parsing/deserialization
 rejects their names, and OID-based validator selection returns `None`.
 ESP is available through the existing backends without this flag.
@@ -96,19 +96,19 @@ and clears its private-key allocations.
 | Backend selection | ESP | ML-DSA |
 | --- | --- | --- |
 | Default Rust-native | Yes | Hidden |
-| `--features unstable_post_quantum` | Yes | Yes, seed-form private keys only |
+| `--features unstable_ml_dsa` | Yes | Yes, seed-form private keys only |
 | `--no-default-features --features openssl` | Yes | Hidden |
-| `--no-default-features --features openssl,unstable_post_quantum` | Yes | Yes, OpenSSL 3.5+ required |
-| Rust-native + OpenSSL, without `unstable_post_quantum` | Yes, Rust-native | Hidden on both backends |
+| `--no-default-features --features openssl,unstable_ml_dsa` | Yes | Yes, OpenSSL 3.5+ required |
+| Rust-native + OpenSSL, without `unstable_ml_dsa` | Yes, Rust-native | Hidden on both backends |
 | `--all-features` (non-Wasm only) | Yes, Rust-native | Yes, Rust-native seed-form only |
-| `--no-default-features --features unstable_post_quantum` | Unavailable | Types exposed; no backend |
+| `--no-default-features --features unstable_ml_dsa` | Unavailable | Types exposed; no backend |
 
 With no backend, signing returns `NoCryptoBackend` and validator factories
-return `None`, even with `unstable_post_quantum`. With the gate enabled, an unsupported
+return `None`, even with `unstable_ml_dsa`. With the gate enabled, an unsupported
 OpenSSL version returns `UnsupportedAlgorithm` / `None`. Provider/key failures remain
 explicit errors, never a request to try another backend. The resolved vendored
 OpenSSL used for qualification was 3.6.3. ML-DSA requires OpenSSL 3.5+.
-With `unstable_post_quantum`, overriding vendoring requires OpenSSL 3.x to build the
+With `unstable_ml_dsa`, overriding vendoring requires OpenSSL 3.x to build the
 name-based key checks, and older 3.x libraries report ML-DSA unavailable.
 
 The RustCrypto implementation [explicitly warns it has never been independently
@@ -119,7 +119,7 @@ qualification remain necessary.
 
 `SigningAlg` was already `#[non_exhaustive]` in 0.3.0 and remains so.
 Downstream matches must retain a fallback arm. Existing serialized algorithm
-names are unchanged; with `unstable_post_quantum`, new ML-DSA variants serialize as `ml-dsa-44`,
+names are unchanged; with `unstable_ml_dsa`, new ML-DSA variants serialize as `ml-dsa-44`,
 `ml-dsa-65`, and `ml-dsa-87`. Deserialization remains case-insensitive.
 No COSE IDs, certificate parsing, certificate-chain policy, PKI refactoring,
 or SDK end-to-end integration are implemented by this addition.

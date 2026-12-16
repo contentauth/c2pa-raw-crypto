@@ -27,7 +27,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 /// [§12.3.1, “Digital Signatures”]: https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html#_digital_signatures
 ///
 /// Post-quantum ML-DSA variants are available only with the non-default
-/// `unstable_post_quantum` feature, independently of the selected cryptography
+/// `unstable_ml_dsa` feature, independently of the selected cryptography
 /// backend.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
@@ -64,17 +64,17 @@ pub enum SigningAlg {
     Esp512,
 
     /// Pure ML-DSA-44 with empty context (COSE -48)
-    #[cfg(feature = "unstable_post_quantum")]
+    #[cfg(feature = "unstable_ml_dsa")]
     #[cfg_attr(feature = "serde", serde(rename = "ml-dsa-44"))]
     MlDsa44,
 
     /// Pure ML-DSA-65 with empty context (COSE -49)
-    #[cfg(feature = "unstable_post_quantum")]
+    #[cfg(feature = "unstable_ml_dsa")]
     #[cfg_attr(feature = "serde", serde(rename = "ml-dsa-65"))]
     MlDsa65,
 
     /// Pure ML-DSA-87 with empty context (COSE -50)
-    #[cfg(feature = "unstable_post_quantum")]
+    #[cfg(feature = "unstable_ml_dsa")]
     #[cfg_attr(feature = "serde", serde(rename = "ml-dsa-87"))]
     MlDsa87,
 }
@@ -87,11 +87,11 @@ impl FromStr for SigningAlg {
             "esp256" => Ok(Self::Esp256),
             "esp384" => Ok(Self::Esp384),
             "esp512" => Ok(Self::Esp512),
-            #[cfg(feature = "unstable_post_quantum")]
+            #[cfg(feature = "unstable_ml_dsa")]
             "ml-dsa-44" => Ok(Self::MlDsa44),
-            #[cfg(feature = "unstable_post_quantum")]
+            #[cfg(feature = "unstable_ml_dsa")]
             "ml-dsa-65" => Ok(Self::MlDsa65),
-            #[cfg(feature = "unstable_post_quantum")]
+            #[cfg(feature = "unstable_ml_dsa")]
             "ml-dsa-87" => Ok(Self::MlDsa87),
             "es256" => Ok(Self::Es256),
             "es384" => Ok(Self::Es384),
@@ -127,11 +127,11 @@ impl fmt::Display for SigningAlg {
                 Self::Esp256 => "esp256",
                 Self::Esp384 => "esp384",
                 Self::Esp512 => "esp512",
-                #[cfg(feature = "unstable_post_quantum")]
+                #[cfg(feature = "unstable_ml_dsa")]
                 Self::MlDsa44 => "ml-dsa-44",
-                #[cfg(feature = "unstable_post_quantum")]
+                #[cfg(feature = "unstable_ml_dsa")]
                 Self::MlDsa65 => "ml-dsa-65",
-                #[cfg(feature = "unstable_post_quantum")]
+                #[cfg(feature = "unstable_ml_dsa")]
                 Self::MlDsa87 => "ml-dsa-87",
                 Self::Es256 => "es256",
                 Self::Es384 => "es384",
@@ -181,11 +181,11 @@ mod tests {
             (SigningAlg::Esp256, "esp256", "Esp256"),
             (SigningAlg::Esp384, "esp384", "Esp384"),
             (SigningAlg::Esp512, "esp512", "Esp512"),
-            #[cfg(feature = "unstable_post_quantum")]
+            #[cfg(feature = "unstable_ml_dsa")]
             (SigningAlg::MlDsa44, "ml-dsa-44", "ml-dsa-44"),
-            #[cfg(feature = "unstable_post_quantum")]
+            #[cfg(feature = "unstable_ml_dsa")]
             (SigningAlg::MlDsa65, "ml-dsa-65", "ml-dsa-65"),
-            #[cfg(feature = "unstable_post_quantum")]
+            #[cfg(feature = "unstable_ml_dsa")]
             (SigningAlg::MlDsa87, "ml-dsa-87", "ml-dsa-87"),
         ] {
             assert_eq!(name.parse(), Ok(alg));
@@ -235,13 +235,13 @@ mod tests {
         assert_eq!(r, Err(UnknownAlgorithmError("bogus".to_string())));
     }
 
-    #[cfg(not(feature = "unstable_post_quantum"))]
+    #[cfg(not(feature = "unstable_ml_dsa"))]
     #[test]
     #[cfg_attr(
         all(target_arch = "wasm32", not(target_os = "wasi")),
         wasm_bindgen_test
     )]
-    fn ml_dsa_names_require_unstable_post_quantum() {
+    fn ml_dsa_names_require_unstable_ml_dsa() {
         for name in ["ml-dsa-44", "ml-dsa-65", "ml-dsa-87"] {
             assert_eq!(
                 name.parse::<SigningAlg>(),

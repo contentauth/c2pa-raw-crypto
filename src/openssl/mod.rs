@@ -28,7 +28,7 @@ pub use ffi_mutex::{OpenSslMutex, OpenSslMutexUnavailable};
 pub(crate) mod signers;
 pub(crate) mod validators;
 
-#[cfg(feature = "unstable_post_quantum")]
+#[cfg(feature = "unstable_ml_dsa")]
 pub(crate) fn ml_dsa_supported() -> bool {
     // OPENSSL_NO_VENDOR can select an older system library instead of vendored.
     openssl::version::number() >= 0x3050_0000
