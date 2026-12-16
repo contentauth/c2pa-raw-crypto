@@ -12,6 +12,7 @@
 // each license.
 
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 use crate::SigningAlg;
 
@@ -110,7 +111,7 @@ pub fn signer_from_private_key(
     private_key: &[u8],
     alg: SigningAlg,
 ) -> Result<Box<dyn RawSigner + Send + Sync>, RawSignerError> {
-    let private_key = fix_json_pem(private_key);
+    let private_key = Zeroizing::new(fix_json_pem(private_key));
 
     #[cfg(feature = "rust_native_crypto")]
     {

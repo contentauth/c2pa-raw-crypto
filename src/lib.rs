@@ -54,6 +54,12 @@ pub use oid::Oid;
 
 pub mod oids;
 
+#[cfg(all(
+    feature = "unstable_ml_dsa",
+    any(feature = "rust_native_crypto", feature = "openssl")
+))]
+mod ml_dsa;
+
 // On non-wasm32 targets, the OpenSSL backend is *compiled* whenever `openssl`
 // is enabled, but the runtime dispatch (see `signer.rs` / `validator.rs`) only
 // selects it when `rust_native_crypto` is not also enabled. This split keeps

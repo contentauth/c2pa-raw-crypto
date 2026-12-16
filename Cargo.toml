@@ -29,11 +29,13 @@ rust_native_crypto = [
   "dep:sha2",
 ]
 serde = ["dep:serde"]
+# Opt-in unstable ML-DSA algorithms on either backend; selects no backend.
+unstable_ml_dsa = ["dep:ml-dsa"]
 
 [dependencies]
 const-hex = "1.14"
 curve25519-dalek = { version = "5.0.0", optional = true }
-pkcs8 = "0.10.2"
+pkcs8 = { version = "0.10.2", features = ["pem"] }
 serde = { version = "1.0.225", features = ["derive"], optional = true }
 spki = "0.7.3"
 thiserror = "2.0.17"
@@ -43,6 +45,11 @@ zeroize = { version = "1.8", features = ["derive"] }
 # Keep ECDSA and all three curves on the same signature/elliptic-curve generation.
 ecdsa = { version = "0.17.0", default-features = false, optional = true }
 ed25519-dalek = { version = "3.0.0", features = ["pem"], optional = true }
+ml-dsa = { version = "0.1.3", default-features = false, features = [
+  "alloc",
+  "pkcs8",
+  "zeroize",
+], optional = true }
 p256 = { version = "0.14.0", default-features = false, features = [
   "arithmetic",
   "ecdsa",
@@ -69,7 +76,7 @@ sha2 = { version = "0.11.0", optional = true }
 
 # OpenSSL is unavailable on wasm32; lib.rs explicitly rejects the feature there.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-openssl = { version = "0.10.78", features = ["vendored"], optional = true }
+openssl = { version = "0.10.82", features = ["vendored"], optional = true }
 
 # `rand` (used by the rust-native RSA signer) pulls in `getrandom`, which needs
 # its `js` backend to build for wasm32-unknown-unknown.
@@ -82,6 +89,7 @@ getrandom04 = { package = "getrandom", version = "0.4", features = [
 
 [dev-dependencies]
 bcder = "0.7.3"
+serde_test = "1.0"
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]
 wasm-bindgen-test = "0.3.55"
