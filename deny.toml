@@ -13,9 +13,7 @@ targets = [
 ]
 
 [advisories]
-ignore = [
-  "RUSTSEC-2023-0071", # rsa Marvin Attack: (https://jira.corp.adobe.com/browse/CAI-5104)
-]
+ignore = []
 version = 2
 yanked = "deny"
 

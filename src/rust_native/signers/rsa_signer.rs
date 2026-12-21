@@ -11,13 +11,10 @@
 // specific language governing permissions and limitations under
 // each license.
 
-use pkcs8::{
-    ObjectIdentifier,
-    der::{SecretDocument, pem::PemLabel},
-};
 use rsa::{
-    BigUint, RsaPrivateKey,
-    pkcs8::PrivateKeyInfo,
+    PrivateKey,
+    pkcs1::RsaPrivateKeyRef,
+    pkcs8::{ObjectIdentifier, PrivateKeyInfoRef, der::Decode},
     pss::SigningKey,
     sha2::{Sha256, Sha384, Sha512},
     signature::{RandomizedSigner, SignatureEncoding},
@@ -36,14 +33,14 @@ enum RsaSigningAlg {
 /// Implements [`RawSigner`] trait using `rsa` crate's implementation of SHA256
 /// + RSA encryption.
 ///
-/// The private key material is held in an `rsa::RsaPrivateKey`, which is
+/// The private key material is held in an `rsa::PrivateKey`, which is
 /// zeroized when this signer is dropped.
 #[derive(ZeroizeOnDrop)]
 pub(crate) struct RsaSigner {
     // `alg` carries no secret material, so it is skipped when zeroizing.
     #[zeroize(skip)]
     alg: RsaSigningAlg,
-    private_key: RsaPrivateKey,
+    private_key: PrivateKey,
 }
 
 // Can't use the OIDs defined at certificate_profile.rs because they're
@@ -59,13 +56,19 @@ impl RsaSigner {
         let pem_str = std::str::from_utf8(private_key)
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
-        let (label, private_key_der) = SecretDocument::from_pem(pem_str)
+        // rsa 0.10 (RUSTSEC-2023-0071 fixed). Same checks as before: PKCS#8 PEM
+        // ("PRIVATE KEY"), rsaEncryption or RSASSA-PSS OID, two-prime keys only.
+        let (label, private_key_der) = rsa::pkcs8::der::pem::decode_vec(pem_str.as_bytes())
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
+        let private_key_der = zeroize::Zeroizing::new(private_key_der);
 
-        PrivateKeyInfo::validate_pem_label(label)
-            .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
+        if label != "PRIVATE KEY" {
+            return Err(RawSignerError::InvalidSigningCredentials(format!(
+                "unexpected PEM label ({label})"
+            )));
+        }
 
-        let pki = PrivateKeyInfo::try_from(private_key_der.as_bytes())
+        let pki = PrivateKeyInfoRef::from_der(&private_key_der)
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
         let oid = &pki.algorithm.oid;
@@ -75,23 +78,16 @@ impl RsaSigner {
             )));
         }
 
-        let pkcs1_key = pkcs1::RsaPrivateKey::try_from(pki.private_key)
+        let pkcs1_key = RsaPrivateKeyRef::try_from(pki.private_key.as_bytes())
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
-        if pkcs1_key.version() != pkcs1::Version::TwoPrime {
+        if pkcs1_key.version() != rsa::pkcs1::Version::TwoPrime {
             return Err(RawSignerError::InvalidSigningCredentials(
                 "multi-prime RSA keys not supported".to_string(),
             ));
         }
 
-        let n = BigUint::from_bytes_be(pkcs1_key.modulus.as_bytes());
-        let e = BigUint::from_bytes_be(pkcs1_key.public_exponent.as_bytes());
-        let d = BigUint::from_bytes_be(pkcs1_key.private_exponent.as_bytes());
-        let prime1 = BigUint::from_bytes_be(pkcs1_key.prime1.as_bytes());
-        let prime2 = BigUint::from_bytes_be(pkcs1_key.prime2.as_bytes());
-        let primes = vec![prime1, prime2];
-
-        let private_key = RsaPrivateKey::from_components(n, e, d, primes)
+        let private_key = PrivateKey::try_from(pkcs1_key)
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
         let alg: RsaSigningAlg = match alg {
@@ -111,7 +107,8 @@ impl RsaSigner {
 
 impl RawSigner for RsaSigner {
     fn sign(&self, data: &[u8]) -> Result<Vec<u8>, RawSignerError> {
-        let mut rng = rand::thread_rng();
+        // rsa 0.10 uses rand_core 0.10; the OS RNG through getrandom 0.4.
+        let mut rng = getrandom04::rand_core::UnwrapErr(getrandom04::SysRng);
 
         match self.alg {
             RsaSigningAlg::Ps256 => {
