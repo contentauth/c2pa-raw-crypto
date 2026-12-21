@@ -39,6 +39,9 @@ pub(crate) use rsa_validator::RsaValidator;
 /// Returns a validator for the given signing algorithm.
 pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignatureValidator>> {
     match alg {
+        SigningAlg::Esp256 => Some(Box::new(EcdsaValidator::Esp256)),
+        SigningAlg::Esp384 => Some(Box::new(EcdsaValidator::Esp384)),
+        SigningAlg::Esp512 => Some(Box::new(EcdsaValidator::Esp512)),
         #[cfg(feature = "unstable_ml_dsa")]
         SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => {
             if !crate::openssl::ml_dsa_supported() {

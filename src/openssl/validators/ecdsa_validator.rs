@@ -12,13 +12,23 @@
 // each license.
 
 use openssl::{
-    bn::BigNum, ec::EcKey, ecdsa::EcdsaSig, hash::MessageDigest, pkey::PKey, sign::Verifier,
+    bn::BigNum, ec::EcKey, ecdsa::EcdsaSig, hash::MessageDigest, nid::Nid, pkey::PKey,
+    sign::Verifier,
 };
 
 use crate::{RawSignatureValidationError, RawSignatureValidator, openssl::OpenSslMutex};
 
 /// Validates raw signatures with one of the ECDSA signature algorithms.
 pub(crate) enum EcdsaValidator {
+    /// ECDSA with P-256 and SHA-256
+    Esp256,
+
+    /// ECDSA with P-384 and SHA-384
+    Esp384,
+
+    /// ECDSA with P-521 and SHA-512
+    Esp512,
+
     /// ECDSA with SHA-256
     Es256,
 
@@ -39,20 +49,32 @@ impl RawSignatureValidator for EcdsaValidator {
         let _openssl = OpenSslMutex::acquire()?;
 
         let public_key = EcKey::public_key_from_der(public_key)?;
+
+        let required_curve = match self {
+            Self::Esp256 => Some(Nid::X9_62_PRIME256V1),
+            Self::Esp384 => Some(Nid::SECP384R1),
+            Self::Esp512 => Some(Nid::SECP521R1),
+            _ => None,
+        };
+
+        if required_curve.is_some() && public_key.group().curve_name() != required_curve {
+            return Err(RawSignatureValidationError::InvalidPublicKey);
+        }
+
         let key = PKey::from_ec_key(public_key)?;
 
         let mut verifier = match self {
-            Self::Es256 => Verifier::new(MessageDigest::sha256(), &key)?,
-            Self::Es384 => Verifier::new(MessageDigest::sha384(), &key)?,
-            Self::Es512 => Verifier::new(MessageDigest::sha512(), &key)?,
+            Self::Es256 | Self::Esp256 => Verifier::new(MessageDigest::sha256(), &key)?,
+            Self::Es384 | Self::Esp384 => Verifier::new(MessageDigest::sha384(), &key)?,
+            Self::Es512 | Self::Esp512 => Verifier::new(MessageDigest::sha512(), &key)?,
         };
 
         // We may need to convert a P1363 signature to a DER signature if the signature
         // matches one of the expected P1363 signature sizes.
         let is_p1363 = match self {
-            Self::Es256 => sig.len() == 64,
-            Self::Es384 => sig.len() == 96,
-            Self::Es512 => sig.len() == 132,
+            Self::Es256 | Self::Esp256 => sig.len() == 64,
+            Self::Es384 | Self::Esp384 => sig.len() == 96,
+            Self::Es512 | Self::Esp512 => sig.len() == 132,
         };
 
         let sig_der = if is_p1363 {
@@ -63,6 +85,15 @@ impl RawSignatureValidator for EcdsaValidator {
             let s = BigNum::from_slice(&sig[sig_len..])?;
             EcdsaSig::from_private_components(r, s)?.to_der()?
         } else {
+            if matches!(self, Self::Esp256 | Self::Esp384 | Self::Esp512) {
+                let parsed = EcdsaSig::from_der(sig)
+                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
+
+                if parsed.to_der()? != sig {
+                    return Err(RawSignatureValidationError::InvalidSignature);
+                }
+            }
+
             sig.to_vec()
         };
 

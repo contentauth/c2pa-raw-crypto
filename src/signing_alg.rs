@@ -54,6 +54,15 @@ pub enum SigningAlg {
     /// Edwards-Curve DSA (Ed25519 instance only)
     Ed25519,
 
+    /// ECDSA with P-256 and SHA-256 (fully specified; COSE -9)
+    Esp256,
+
+    /// ECDSA with P-384 and SHA-384 (fully specified; COSE -51)
+    Esp384,
+
+    /// ECDSA with P-521 and SHA-512 (fully specified; COSE -52)
+    Esp512,
+
     /// Pure ML-DSA-44 with empty context (COSE -48)
     #[cfg(feature = "unstable_ml_dsa")]
     #[cfg_attr(feature = "serde", serde(rename = "ml-dsa-44"))]
@@ -75,6 +84,9 @@ impl FromStr for SigningAlg {
 
     fn from_str(alg: &str) -> Result<Self, Self::Err> {
         match alg {
+            "esp256" => Ok(Self::Esp256),
+            "esp384" => Ok(Self::Esp384),
+            "esp512" => Ok(Self::Esp512),
             #[cfg(feature = "unstable_ml_dsa")]
             "ml-dsa-44" => Ok(Self::MlDsa44),
             #[cfg(feature = "unstable_ml_dsa")]
@@ -112,6 +124,9 @@ impl fmt::Display for SigningAlg {
             f,
             "{}",
             match self {
+                Self::Esp256 => "esp256",
+                Self::Esp384 => "esp384",
+                Self::Esp512 => "esp512",
                 #[cfg(feature = "unstable_ml_dsa")]
                 Self::MlDsa44 => "ml-dsa-44",
                 #[cfg(feature = "unstable_ml_dsa")]
@@ -200,6 +215,64 @@ mod tests {
 
             #[cfg(not(feature = "serde"))]
             let _ = serialized;
+        }
+    }
+
+    #[test]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(target_os = "wasi")),
+        wasm_bindgen_test
+    )]
+    fn esp_algorithm_names() {
+        for (alg, name) in [
+            (SigningAlg::Esp256, "esp256"),
+            (SigningAlg::Esp384, "esp384"),
+            (SigningAlg::Esp512, "esp512"),
+        ] {
+            assert_eq!(name.parse(), Ok(alg));
+            assert_eq!(alg.to_string(), name);
+            assert!(name.to_uppercase().parse::<SigningAlg>().is_err());
+        }
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(target_os = "wasi")),
+        wasm_bindgen_test
+    )]
+    fn serialized_algorithm_names() {
+        use serde::{
+            Deserialize,
+            de::{IntoDeserializer, value::StrDeserializer},
+        };
+
+        for (alg, name, serialized) in [
+            (SigningAlg::Es256, "es256", "Es256"),
+            (SigningAlg::Es384, "es384", "Es384"),
+            (SigningAlg::Es512, "es512", "Es512"),
+            (SigningAlg::Ps256, "ps256", "Ps256"),
+            (SigningAlg::Ps384, "ps384", "Ps384"),
+            (SigningAlg::Ps512, "ps512", "Ps512"),
+            (SigningAlg::Ed25519, "ed25519", "Ed25519"),
+            (SigningAlg::Esp256, "esp256", "Esp256"),
+            (SigningAlg::Esp384, "esp384", "Esp384"),
+            (SigningAlg::Esp512, "esp512", "Esp512"),
+        ] {
+            for value in [name.to_owned(), name.to_uppercase(), serialized.to_owned()] {
+                let de: StrDeserializer<serde::de::value::Error> =
+                    value.as_str().into_deserializer();
+
+                assert_eq!(SigningAlg::deserialize(de).unwrap(), alg);
+            }
+
+            serde_test::assert_ser_tokens(
+                &alg,
+                &[serde_test::Token::UnitVariant {
+                    name: "SigningAlg",
+                    variant: serialized,
+                }],
+            );
         }
     }
 

@@ -45,6 +45,37 @@ feature unification.
 
 Enabling neither is allowed (e.g. when only the type definitions are needed, or when signing is delegated to a remote service and no validation is performed); in that case the built-in signer/validator constructors report an error / return `None` at runtime.
 
+### Fully specified ECDSA (ESP)
+
+The existing signer and validator traits support the ESP algorithms from
+[C2PA 2.5 section 12.3.1](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html):
+
+| `SigningAlg` | Parse / display name | COSE ID (reference only) | Raw signature bytes |
+| --- | --- | --- | --- |
+| `Esp256` | `esp256` | -9 | 64 |
+| `Esp384` | `esp384` | -51 | 96 |
+| `Esp512` | `esp512` | -52 | 132 |
+
+ESP retains its own algorithm identity while reusing the existing ECDSA
+primitives. Both signing and verification require exactly P-256/SHA-256,
+P-384/SHA-384, or P-521/SHA-512 respectively
+([RFC 9864](https://www.rfc-editor.org/rfc/rfc9864.html)).
+Signing produces fixed-width P1363 signatures; verification accepts P1363
+or strictly decoded DER. Legacy ES/PS/Ed25519 behavior is unchanged.
+
+ESP is available through either existing backend without a new feature flag.
+When both backends are enabled, Rust-native still takes precedence.
+With no backend, signing returns `NoCryptoBackend` and validator factories
+return `None`.
+
+`SigningAlg` remains `#[non_exhaustive]`; downstream matches must retain a
+fallback arm. Existing serialized algorithm names are unchanged, and the new
+variants serialize as `Esp256`, `Esp384`, and `Esp512`, consistent with the
+existing variants. Deserialization remains case-insensitive, while `FromStr`
+accepts lowercase names only.
+COSE framing, certificate parsing, certificate-chain policy, PKI refactoring,
+and SDK end-to-end integration are outside this raw-algorithm addition.
+
 ### Unstable ML-DSA raw signature algorithms
 
 The existing signer and validator traits also support these algorithms from

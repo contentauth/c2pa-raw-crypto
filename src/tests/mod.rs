@@ -18,6 +18,7 @@
 #![allow(clippy::panic)]
 #![allow(clippy::unwrap_used)]
 
+mod esp;
 #[cfg(feature = "unstable_ml_dsa")]
 mod ml_dsa;
 mod signers;
