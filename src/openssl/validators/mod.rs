@@ -38,6 +38,8 @@ pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSi
         SigningAlg::Ps256 => Some(Box::new(RsaValidator::Ps256)),
         SigningAlg::Ps384 => Some(Box::new(RsaValidator::Ps384)),
         SigningAlg::Ps512 => Some(Box::new(RsaValidator::Ps512)),
+        // ML-DSA is implemented in the rust_native backend only.
+        SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => None,
     }
 }
 

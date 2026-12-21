@@ -14,7 +14,7 @@
 //! Utilities for working with the EC signatures used by C2PA in ECDSA
 //! signatures.
 
-use pkcs8::PrivateKeyInfo;
+use pkcs8::PrivateKeyInfoRef;
 use spki::{SubjectPublicKeyInfoRef, der::Tagged};
 
 use crate::{
@@ -205,7 +205,7 @@ pub fn ec_curve_from_public_key_der(public_key: &[u8]) -> Option<EcdsaCurve> {
 /// or `None` if the key is not on a supported curve.
 pub fn ec_curve_from_private_key_der(private_key: &[u8]) -> Option<EcdsaCurve> {
     use pkcs8::der::Decode;
-    let ec_key = PrivateKeyInfo::from_der(private_key).ok()?;
+    let ec_key = PrivateKeyInfoRef::from_der(private_key).ok()?;
 
     let p256_oid = pkcs8::ObjectIdentifier::from_bytes(PRIME256V1_OID.as_bytes()).ok()?;
     let p384_oid = pkcs8::ObjectIdentifier::from_bytes(SECP384R1_OID.as_bytes()).ok()?;

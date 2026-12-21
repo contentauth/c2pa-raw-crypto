@@ -22,6 +22,9 @@ pub(crate) use ecdsa_validator::EcdsaValidator;
 mod ed25519_validator;
 pub(crate) use ed25519_validator::Ed25519Validator;
 
+mod ml_dsa_validator;
+pub(crate) use ml_dsa_validator::MlDsaValidator;
+
 mod rsa_legacy_validator;
 pub(crate) use rsa_legacy_validator::RsaLegacyValidator;
 
@@ -38,6 +41,9 @@ pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSi
         SigningAlg::Es256 => Some(Box::new(EcdsaValidator::Es256)),
         SigningAlg::Es384 => Some(Box::new(EcdsaValidator::Es384)),
         SigningAlg::Es512 => Some(Box::new(EcdsaValidator::Es512)),
+        SigningAlg::MlDsa44 => Some(Box::new(MlDsaValidator::MlDsa44)),
+        SigningAlg::MlDsa65 => Some(Box::new(MlDsaValidator::MlDsa65)),
+        SigningAlg::MlDsa87 => Some(Box::new(MlDsaValidator::MlDsa87)),
     }
 }
 
@@ -69,6 +75,15 @@ pub(crate) fn validator_for_sig_and_hash_algs(
     }
     if sig_alg == ED25519_OID.as_bytes() {
         return Some(Box::new(Ed25519Validator {}));
+    }
+    if sig_alg == ML_DSA_44_OID.as_bytes() {
+        return Some(Box::new(MlDsaValidator::MlDsa44));
+    }
+    if sig_alg == ML_DSA_65_OID.as_bytes() {
+        return Some(Box::new(MlDsaValidator::MlDsa65));
+    }
+    if sig_alg == ML_DSA_87_OID.as_bytes() {
+        return Some(Box::new(MlDsaValidator::MlDsa87));
     }
 
     // Test for public key algorithms next.

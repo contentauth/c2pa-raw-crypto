@@ -40,5 +40,10 @@ pub(crate) fn signer_from_private_key(
         SigningAlg::Ps256 | SigningAlg::Ps384 | SigningAlg::Ps512 => Ok(Box::new(
             rsa_signer::RsaSigner::from_private_key(private_key, alg)?,
         )),
+
+        // ML-DSA is implemented in the rust_native backend only.
+        SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => {
+            Err(RawSignerError::UnsupportedAlgorithm(alg))
+        }
     }
 }

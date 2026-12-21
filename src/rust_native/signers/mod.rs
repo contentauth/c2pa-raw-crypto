@@ -18,6 +18,7 @@ use crate::{RawSigner, RawSignerError, SigningAlg};
 
 mod ecdsa_signer;
 mod ed25519_signer;
+mod ml_dsa_signer;
 mod rsa_signer;
 
 /// Returns a built-in [`RawSigner`] instance using the provided private key.
@@ -38,6 +39,10 @@ pub(crate) fn signer_from_private_key(
 
         SigningAlg::Es256 | SigningAlg::Es384 | SigningAlg::Es512 => Ok(Box::new(
             ecdsa_signer::EcdsaSigner::from_private_key(private_key, alg)?,
+        )),
+
+        SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => Ok(Box::new(
+            ml_dsa_signer::MlDsaSigner::from_private_key(private_key, alg)?,
         )),
     }
 }
