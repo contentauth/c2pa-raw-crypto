@@ -28,9 +28,21 @@ pub(crate) use rsa_legacy_validator::RsaLegacyValidator;
 mod rsa_validator;
 pub(crate) use rsa_validator::RsaValidator;
 
+#[cfg(feature = "unstable_ml_dsa")]
+mod ml_dsa_validator;
+#[cfg(feature = "unstable_ml_dsa")]
+use ml_dsa_validator::MlDsaValidator;
+
+#[cfg(feature = "unstable_ml_dsa")]
+use crate::ml_dsa::MlDsaAlgorithm;
+
 /// Returns a validator for the given signing algorithm.
 pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignatureValidator>> {
     match alg {
+        #[cfg(feature = "unstable_ml_dsa")]
+        SigningAlg::MlDsa44 | SigningAlg::MlDsa65 | SigningAlg::MlDsa87 => Some(Box::new(
+            MlDsaValidator(MlDsaAlgorithm::from_signing_alg(alg)?),
+        )),
         SigningAlg::Ed25519 => Some(Box::new(Ed25519Validator {})),
         SigningAlg::Ps256 => Some(Box::new(RsaValidator::Ps256)),
         SigningAlg::Ps384 => Some(Box::new(RsaValidator::Ps384)),
@@ -48,6 +60,11 @@ pub(crate) fn validator_for_sig_and_hash_algs(
     sig_alg: &[u8],
     hash_alg: &[u8],
 ) -> Option<Box<dyn RawSignatureValidator>> {
+    #[cfg(feature = "unstable_ml_dsa")]
+    if let Some(alg) = MlDsaAlgorithm::from_oid(sig_alg) {
+        return Some(Box::new(MlDsaValidator(alg)));
+    }
+
     // Try signature algorithms first.
     if sig_alg == ECDSA_WITH_SHA256_OID.as_bytes() {
         return Some(Box::new(EcdsaValidator::Es256));

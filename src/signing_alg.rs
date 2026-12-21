@@ -18,13 +18,17 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 /// Describes the digital signature algorithms allowed by the C2PA spec.
 ///
-/// Per [§13.2, “Digital Signatures”]:
+/// Per [§12.3.1, “Digital Signatures”]:
 ///
 /// > All digital signatures applied as per the technical requirements of this
 /// > specification shall be generated using one of the digital signature
 /// > algorithms and key types listed as described in this section.
 ///
-/// [§13.2, “Digital Signatures”]: https://spec.c2pa.org/specifications/specifications/2.3/specs/C2PA_Specification.html#_digital_signatures
+/// [§12.3.1, “Digital Signatures”]: https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html#_digital_signatures
+///
+/// Post-quantum ML-DSA variants are available only with the non-default
+/// `unstable_ml_dsa` feature, independently of the selected cryptography
+/// backend.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 #[non_exhaustive]
@@ -49,6 +53,21 @@ pub enum SigningAlg {
 
     /// Edwards-Curve DSA (Ed25519 instance only)
     Ed25519,
+
+    /// Pure ML-DSA-44 with empty context (COSE -48)
+    #[cfg(feature = "unstable_ml_dsa")]
+    #[cfg_attr(feature = "serde", serde(rename = "ml-dsa-44"))]
+    MlDsa44,
+
+    /// Pure ML-DSA-65 with empty context (COSE -49)
+    #[cfg(feature = "unstable_ml_dsa")]
+    #[cfg_attr(feature = "serde", serde(rename = "ml-dsa-65"))]
+    MlDsa65,
+
+    /// Pure ML-DSA-87 with empty context (COSE -50)
+    #[cfg(feature = "unstable_ml_dsa")]
+    #[cfg_attr(feature = "serde", serde(rename = "ml-dsa-87"))]
+    MlDsa87,
 }
 
 impl FromStr for SigningAlg {
@@ -56,6 +75,12 @@ impl FromStr for SigningAlg {
 
     fn from_str(alg: &str) -> Result<Self, Self::Err> {
         match alg {
+            #[cfg(feature = "unstable_ml_dsa")]
+            "ml-dsa-44" => Ok(Self::MlDsa44),
+            #[cfg(feature = "unstable_ml_dsa")]
+            "ml-dsa-65" => Ok(Self::MlDsa65),
+            #[cfg(feature = "unstable_ml_dsa")]
+            "ml-dsa-87" => Ok(Self::MlDsa87),
             "es256" => Ok(Self::Es256),
             "es384" => Ok(Self::Es384),
             "es512" => Ok(Self::Es512),
@@ -87,6 +112,12 @@ impl fmt::Display for SigningAlg {
             f,
             "{}",
             match self {
+                #[cfg(feature = "unstable_ml_dsa")]
+                Self::MlDsa44 => "ml-dsa-44",
+                #[cfg(feature = "unstable_ml_dsa")]
+                Self::MlDsa65 => "ml-dsa-65",
+                #[cfg(feature = "unstable_ml_dsa")]
+                Self::MlDsa87 => "ml-dsa-87",
                 Self::Es256 => "es256",
                 Self::Es384 => "es384",
                 Self::Es512 => "es512",
@@ -103,8 +134,7 @@ impl fmt::Display for SigningAlg {
 /// This error is thrown when converting from a string to [`SigningAlg`]
 /// if the algorithm string is unrecognized.
 ///
-/// The string must be one of "es256", "es384", "es512", "ps256", "ps384",
-/// "ps512", or "ed25519".
+/// The string must be a lowercase algorithm name recognized by [`SigningAlg`].
 pub struct UnknownAlgorithmError(pub String);
 
 impl fmt::Display for UnknownAlgorithmError {
@@ -126,6 +156,53 @@ mod tests {
 
     use crate::{SigningAlg, UnknownAlgorithmError};
 
+    #[cfg(feature = "unstable_ml_dsa")]
+    #[test]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(target_os = "wasi")),
+        wasm_bindgen_test
+    )]
+    fn ml_dsa_algorithm_names() {
+        for (alg, name, serialized) in [
+            (SigningAlg::MlDsa44, "ml-dsa-44", "ml-dsa-44"),
+            (SigningAlg::MlDsa65, "ml-dsa-65", "ml-dsa-65"),
+            (SigningAlg::MlDsa87, "ml-dsa-87", "ml-dsa-87"),
+        ] {
+            assert_eq!(name.parse(), Ok(alg));
+            assert_eq!(alg.to_string(), name);
+            assert!(name.to_uppercase().parse::<SigningAlg>().is_err());
+
+            #[cfg(feature = "serde")]
+            {
+                use serde::{
+                    Deserialize,
+                    de::{IntoDeserializer, value::StrDeserializer},
+                };
+
+                let upper = name.to_uppercase();
+                let de: StrDeserializer<serde::de::value::Error> =
+                    upper.as_str().into_deserializer();
+
+                assert_eq!(SigningAlg::deserialize(de).unwrap(), alg);
+
+                let de: StrDeserializer<serde::de::value::Error> = serialized.into_deserializer();
+
+                assert_eq!(SigningAlg::deserialize(de).unwrap(), alg);
+
+                serde_test::assert_ser_tokens(
+                    &alg,
+                    &[serde_test::Token::UnitVariant {
+                        name: "SigningAlg",
+                        variant: serialized,
+                    }],
+                );
+            }
+
+            #[cfg(not(feature = "serde"))]
+            let _ = serialized;
+        }
+    }
+
     #[test]
     #[cfg_attr(
         all(target_arch = "wasm32", not(target_os = "wasi")),
@@ -142,6 +219,34 @@ mod tests {
 
         let r: Result<SigningAlg, UnknownAlgorithmError> = "bogus".parse();
         assert_eq!(r, Err(UnknownAlgorithmError("bogus".to_string())));
+    }
+
+    #[cfg(not(feature = "unstable_ml_dsa"))]
+    #[test]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(target_os = "wasi")),
+        wasm_bindgen_test
+    )]
+    fn ml_dsa_names_require_unstable_ml_dsa() {
+        for name in ["ml-dsa-44", "ml-dsa-65", "ml-dsa-87"] {
+            assert_eq!(
+                name.parse::<SigningAlg>(),
+                Err(UnknownAlgorithmError(name.to_owned()))
+            );
+
+            #[cfg(feature = "serde")]
+            for value in [name.to_owned(), name.to_uppercase()] {
+                use serde::{
+                    Deserialize,
+                    de::{IntoDeserializer, value::StrDeserializer},
+                };
+
+                let de: StrDeserializer<serde::de::value::Error> =
+                    value.as_str().into_deserializer();
+
+                assert!(SigningAlg::deserialize(de).is_err());
+            }
+        }
     }
 
     #[test]
@@ -185,6 +290,41 @@ mod tests {
         let de: StrDeserializer<ValueError> = "bogus".into_deserializer();
         let err = SigningAlg::deserialize(de).unwrap_err();
         assert_eq!(err.to_string(), "unknown signing algorithm: bogus");
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(target_os = "wasi")),
+        wasm_bindgen_test
+    )]
+    fn legacy_serialized_names_roundtrip() {
+        use serde::{
+            Deserialize,
+            de::{IntoDeserializer, value::StrDeserializer},
+        };
+
+        for (alg, name) in [
+            (SigningAlg::Es256, "Es256"),
+            (SigningAlg::Es384, "Es384"),
+            (SigningAlg::Es512, "Es512"),
+            (SigningAlg::Ps256, "Ps256"),
+            (SigningAlg::Ps384, "Ps384"),
+            (SigningAlg::Ps512, "Ps512"),
+            (SigningAlg::Ed25519, "Ed25519"),
+        ] {
+            serde_test::assert_ser_tokens(
+                &alg,
+                &[serde_test::Token::UnitVariant {
+                    name: "SigningAlg",
+                    variant: name,
+                }],
+            );
+
+            let de: StrDeserializer<serde::de::value::Error> = name.into_deserializer();
+
+            assert_eq!(SigningAlg::deserialize(de).unwrap(), alg);
+        }
     }
 
     #[test]
