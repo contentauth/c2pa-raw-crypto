@@ -31,6 +31,9 @@ pub(crate) use rsa_validator::RsaValidator;
 /// Returns a validator for the given signing algorithm.
 pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignatureValidator>> {
     match alg {
+        SigningAlg::Esp256 => Some(Box::new(EcdsaValidator::Esp256)),
+        SigningAlg::Esp384 => Some(Box::new(EcdsaValidator::Esp384)),
+        SigningAlg::Esp512 => Some(Box::new(EcdsaValidator::Esp512)),
         SigningAlg::Ed25519 => Some(Box::new(Ed25519Validator {})),
         SigningAlg::Ps256 => Some(Box::new(RsaValidator::Ps256)),
         SigningAlg::Ps384 => Some(Box::new(RsaValidator::Ps384)),
@@ -116,7 +119,6 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use bcder::Oid;
-    use rasn::types::OctetString;
     #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
     use wasm_bindgen_test::wasm_bindgen_test;
 
@@ -343,18 +345,13 @@ mod tests {
 
     // Argh. Different Oid types across different crates, so we have to construct
     // our own constants here.
-    const RSA_OID: Oid<OctetString> = bcder::Oid(OctetString::from_static(&[
-        42, 134, 72, 134, 247, 13, 1, 1, 1,
-    ]));
+    const RSA_OID: Oid<&'static [u8]> = bcder::Oid(&[42, 134, 72, 134, 247, 13, 1, 1, 1]);
 
-    const SHA256_OID: Oid<OctetString> =
-        bcder::Oid(OctetString::from_static(&[96, 134, 72, 1, 101, 3, 4, 2, 1]));
+    const SHA256_OID: Oid<&'static [u8]> = bcder::Oid(&[96, 134, 72, 1, 101, 3, 4, 2, 1]);
 
-    const SHA384_OID: Oid<OctetString> =
-        bcder::Oid(OctetString::from_static(&[96, 134, 72, 1, 101, 3, 4, 2, 2]));
+    const SHA384_OID: Oid<&'static [u8]> = bcder::Oid(&[96, 134, 72, 1, 101, 3, 4, 2, 2]);
 
-    const SHA512_OID: Oid<OctetString> =
-        bcder::Oid(OctetString::from_static(&[96, 134, 72, 1, 101, 3, 4, 2, 3]));
+    const SHA512_OID: Oid<&'static [u8]> = bcder::Oid(&[96, 134, 72, 1, 101, 3, 4, 2, 3]);
 
     #[test]
     #[cfg_attr(

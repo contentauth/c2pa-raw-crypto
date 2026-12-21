@@ -40,6 +40,8 @@ commit_parsers = [
 
 [workspace]
 dependencies_update = true
+# Keep new features on a new minor series while the crate is pre-1.0.
+features_always_increment_minor = true
 pr_labels = ["release"]
 release_always = false
-release_commits = "^(feat|fix|docs|perf|update)[(:]"
+release_commits = "^(feat|fix|docs|perf|update)!?[(:]"

@@ -14,6 +14,7 @@
 use openssl::{
     ec::EcKey,
     hash::MessageDigest,
+    nid::Nid,
     pkey::{PKey, Private},
     sign::Signer,
 };
@@ -29,6 +30,9 @@ enum EcdsaSigningAlg {
     Es256,
     Es384,
     Es512,
+    Esp256,
+    Esp384,
+    Esp512,
 }
 
 /// Implements [`RawSigner`] trait using OpenSSL's implementation of
@@ -53,15 +57,32 @@ impl EcdsaSigner {
             SigningAlg::Es256 => EcdsaSigningAlg::Es256,
             SigningAlg::Es384 => EcdsaSigningAlg::Es384,
             SigningAlg::Es512 => EcdsaSigningAlg::Es512,
+            SigningAlg::Esp256 => EcdsaSigningAlg::Esp256,
+            SigningAlg::Esp384 => EcdsaSigningAlg::Esp384,
+            SigningAlg::Esp512 => EcdsaSigningAlg::Esp512,
             _ => {
                 return Err(RawSignerError::InternalError(
-                    "EcdsaSigner should be used only for SigningAlg::Es***".to_string(),
+                    "EcdsaSigner requires an ES or ESP signing algorithm".to_string(),
                 ));
             }
         };
 
         let _openssl = OpenSslMutex::acquire()?;
         let private_key = EcKey::private_key_from_pem(private_key)?;
+
+        let required_curve = match alg {
+            EcdsaSigningAlg::Esp256 => Some(Nid::X9_62_PRIME256V1),
+            EcdsaSigningAlg::Esp384 => Some(Nid::SECP384R1),
+            EcdsaSigningAlg::Esp512 => Some(Nid::SECP521R1),
+            _ => None,
+        };
+
+        if required_curve.is_some() && private_key.group().curve_name() != required_curve {
+            return Err(RawSignerError::InvalidSigningCredentials(
+                "ESP algorithm does not match the private key curve".to_string(),
+            ));
+        }
+
         Ok(EcdsaSigner { alg, private_key })
     }
 }
@@ -86,9 +107,15 @@ impl RawSigner for EcdsaSigner {
         let sig_len = curve.p1363_sig_len();
 
         let mut signer = match self.alg {
-            EcdsaSigningAlg::Es256 => Signer::new(MessageDigest::sha256(), &private_key)?,
-            EcdsaSigningAlg::Es384 => Signer::new(MessageDigest::sha384(), &private_key)?,
-            EcdsaSigningAlg::Es512 => Signer::new(MessageDigest::sha512(), &private_key)?,
+            EcdsaSigningAlg::Es256 | EcdsaSigningAlg::Esp256 => {
+                Signer::new(MessageDigest::sha256(), &private_key)?
+            }
+            EcdsaSigningAlg::Es384 | EcdsaSigningAlg::Esp384 => {
+                Signer::new(MessageDigest::sha384(), &private_key)?
+            }
+            EcdsaSigningAlg::Es512 | EcdsaSigningAlg::Esp512 => {
+                Signer::new(MessageDigest::sha512(), &private_key)?
+            }
         };
 
         signer.update(data)?;
@@ -102,16 +129,20 @@ impl RawSigner for EcdsaSigner {
             EcdsaSigningAlg::Es256 => SigningAlg::Es256,
             EcdsaSigningAlg::Es384 => SigningAlg::Es384,
             EcdsaSigningAlg::Es512 => SigningAlg::Es512,
+            EcdsaSigningAlg::Esp256 => SigningAlg::Esp256,
+            EcdsaSigningAlg::Esp384 => SigningAlg::Esp384,
+            EcdsaSigningAlg::Esp512 => SigningAlg::Esp512,
         }
     }
 
     /// An ECDSA signature in IEEE P1363 (r‖s) form is twice the curve's field
-    /// size: 64 bytes for ES256, 96 for ES384, 132 for ES512.
+    /// size: 64 bytes for ES256/ESP256, 96 for ES384/ESP384, 132 for
+    /// ES512/ESP512.
     fn max_signature_size(&self) -> usize {
         match self.alg {
-            EcdsaSigningAlg::Es256 => 64,
-            EcdsaSigningAlg::Es384 => 96,
-            EcdsaSigningAlg::Es512 => 132,
+            EcdsaSigningAlg::Es256 | EcdsaSigningAlg::Esp256 => 64,
+            EcdsaSigningAlg::Es384 | EcdsaSigningAlg::Esp384 => 96,
+            EcdsaSigningAlg::Es512 | EcdsaSigningAlg::Esp512 => 132,
         }
     }
 }
