@@ -19,7 +19,7 @@ openssl = ["dep:openssl", "dep:curve25519-dalek"]
 rust_native_crypto = [
   "dep:ecdsa",
   "dep:ed25519-dalek",
-  "dep:getrandom04",
+  "dep:getrandom",
   "dep:p256",
   "dep:p384",
   "dep:p521",
@@ -41,9 +41,7 @@ zeroize = { version = "1.8", features = ["derive"] }
 # Keep ECDSA and all three curves on the same signature/elliptic-curve generation.
 ecdsa = { version = "0.17.0", default-features = false, optional = true }
 ed25519-dalek = { version = "3.0.0", features = ["pem"], optional = true }
-getrandom04 = { package = "getrandom", version = "0.4", features = [
-  "sys_rng",
-], optional = true }
+getrandom = { version = "0.4", features = ["sys_rng"], optional = true }
 p256 = { version = "0.14.0", default-features = false, features = [
   "arithmetic",
   "ecdsa",
@@ -73,9 +71,7 @@ openssl = { version = "0.10.78", features = ["vendored"], optional = true }
 # Rust-native signers use getrandom 0.4, which needs its JavaScript backend
 # when targeting browser Wasm.
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-getrandom04 = { package = "getrandom", version = "0.4", features = [
-  "wasm_js",
-], optional = true }
+getrandom = { version = "0.4", features = ["wasm_js"], optional = true }
 
 [dev-dependencies]
 bcder = "0.7.3"

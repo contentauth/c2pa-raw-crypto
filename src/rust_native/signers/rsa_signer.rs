@@ -105,7 +105,7 @@ impl RsaSigner {
 
     fn sign_with_rng(
         &self,
-        rng: &mut impl getrandom04::rand_core::TryCryptoRng,
+        rng: &mut impl getrandom::rand_core::TryCryptoRng,
         data: &[u8],
     ) -> Result<Vec<u8>, RawSignerError> {
         let signature = match self.alg {
@@ -132,7 +132,7 @@ impl RsaSigner {
 
 impl RawSigner for RsaSigner {
     fn sign(&self, data: &[u8]) -> Result<Vec<u8>, RawSignerError> {
-        self.sign_with_rng(&mut getrandom04::SysRng, data)
+        self.sign_with_rng(&mut getrandom::SysRng, data)
     }
 
     /// An RSASSA-PSS signature is the size of the RSA modulus.
@@ -160,7 +160,7 @@ mod tests {
 
     struct FailingRng;
 
-    impl getrandom04::rand_core::TryRng for FailingRng {
+    impl getrandom::rand_core::TryRng for FailingRng {
         type Error = std::io::Error;
 
         fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
@@ -176,7 +176,7 @@ mod tests {
         }
     }
 
-    impl getrandom04::rand_core::TryCryptoRng for FailingRng {}
+    impl getrandom::rand_core::TryCryptoRng for FailingRng {}
 
     #[test]
     fn randomness_failure_returns_error() {
