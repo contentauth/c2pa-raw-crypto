@@ -56,10 +56,9 @@ impl RsaSigner {
         let pem_str = std::str::from_utf8(private_key)
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
-        // rsa 0.10 (RUSTSEC-2023-0071 fixed). Same checks as before: PKCS#8 PEM
-        // ("PRIVATE KEY"), rsaEncryption or RSASSA-PSS OID, two-prime keys only.
         let (label, private_key_der) = rsa::pkcs8::der::pem::decode_vec(pem_str.as_bytes())
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
+
         let private_key_der = zeroize::Zeroizing::new(private_key_der);
 
         if label != "PRIVATE KEY" {
@@ -103,32 +102,37 @@ impl RsaSigner {
 
         Ok(RsaSigner { alg, private_key })
     }
-}
 
-impl RawSigner for RsaSigner {
-    fn sign(&self, data: &[u8]) -> Result<Vec<u8>, RawSignerError> {
-        // rsa 0.10 uses rand_core 0.10; the OS RNG through getrandom 0.4.
-        let mut rng = getrandom04::rand_core::UnwrapErr(getrandom04::SysRng);
-
-        match self.alg {
+    fn sign_with_rng(
+        &self,
+        rng: &mut impl getrandom04::rand_core::TryCryptoRng,
+        data: &[u8],
+    ) -> Result<Vec<u8>, RawSignerError> {
+        let signature = match self.alg {
             RsaSigningAlg::Ps256 => {
                 let s = SigningKey::<Sha256>::new(self.private_key.clone());
-                let sig = s.sign_with_rng(&mut rng, data);
-                Ok(sig.to_bytes().to_vec())
+                s.try_sign_with_rng(rng, data)
             }
 
             RsaSigningAlg::Ps384 => {
                 let s = SigningKey::<Sha384>::new(self.private_key.clone());
-                let sig = s.sign_with_rng(&mut rng, data);
-                Ok(sig.to_bytes().to_vec())
+                s.try_sign_with_rng(rng, data)
             }
 
             RsaSigningAlg::Ps512 => {
                 let s = SigningKey::<Sha512>::new(self.private_key.clone());
-                let sig = s.sign_with_rng(&mut rng, data);
-                Ok(sig.to_bytes().to_vec())
+                s.try_sign_with_rng(rng, data)
             }
         }
+        .map_err(|e| RawSignerError::CryptoLibraryError(e.to_string()))?;
+
+        Ok(signature.to_bytes().to_vec())
+    }
+}
+
+impl RawSigner for RsaSigner {
+    fn sign(&self, data: &[u8]) -> Result<Vec<u8>, RawSignerError> {
+        self.sign_with_rng(&mut getrandom04::SysRng, data)
     }
 
     /// An RSASSA-PSS signature is the size of the RSA modulus.
@@ -153,6 +157,41 @@ mod tests {
 
     use super::*;
     use crate::SigningAlg;
+
+    struct FailingRng;
+
+    impl getrandom04::rand_core::TryRng for FailingRng {
+        type Error = std::io::Error;
+
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            Err(std::io::Error::other("randomness unavailable"))
+        }
+
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            Err(std::io::Error::other("randomness unavailable"))
+        }
+
+        fn try_fill_bytes(&mut self, _dest: &mut [u8]) -> Result<(), Self::Error> {
+            Err(std::io::Error::other("randomness unavailable"))
+        }
+    }
+
+    impl getrandom04::rand_core::TryCryptoRng for FailingRng {}
+
+    #[test]
+    fn randomness_failure_returns_error() {
+        let key = include_bytes!("../../../tests/fixtures/raw_signature/ps256.priv");
+
+        for alg in [SigningAlg::Ps256, SigningAlg::Ps384, SigningAlg::Ps512] {
+            let signer = RsaSigner::from_private_key(key, alg).unwrap();
+
+            let err = signer
+                .sign_with_rng(&mut FailingRng, b"message")
+                .unwrap_err();
+
+            assert!(matches!(err, RawSignerError::CryptoLibraryError(_)));
+        }
+    }
 
     // `RsaSigner` intentionally does not implement `Debug`, so we match the
     // `Err` arm directly rather than using `unwrap_err`.
