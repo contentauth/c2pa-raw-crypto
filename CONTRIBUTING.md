@@ -55,6 +55,19 @@ tags are available when calculating versions. It does not cancel an active
 release run, and branch cleanup only removes branches associated with closed
 release PRs that are not used by any open PR.
 
+While the crate is pre-1.0, feature commits on `main` start a new minor series.
+This is enforced by `features_always_increment_minor` in `release-plz.toml`,
+so the next release after 0.3.0 is 0.4.0, not 0.3.1. Let release-plz regenerate
+the release PR with that version before merging it; do not merge the stale
+0.3.1 release PR.
+
+The 0.3 maintenance baseline is the existing `v0.3.0` tag
+(`c134e9bd1c1c88ddea4c9e09c124631e1422b9e5`), before the new algorithms
+and subsequent dependency updates. If a 0.3 maintenance branch is needed,
+create it from that tag, not from current `main`, and cherry-pick only the
+intended fixes. Creating or publishing a maintenance release is a separate
+operation; this policy does not create a branch, move a tag, or publish a crate.
+
 We encourage you to raise an issue in GitHub before starting work on a major addition to the crate.
 This will give us an opportunity to discuss API design and avoid duplicate efforts.
 

@@ -17,8 +17,8 @@ use pkcs8::{
         Decode, Tag, TagNumber, Tagged,
         asn1::{AnyRef, OctetStringRef},
     },
+    spki::SubjectPublicKeyInfoRef,
 };
-use spki::SubjectPublicKeyInfoRef;
 
 use crate::{
     Oid, RawSignatureValidationError, RawSignerError, SigningAlg,

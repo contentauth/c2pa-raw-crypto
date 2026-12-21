@@ -11,6 +11,7 @@
 // specific language governing permissions and limitations under
 // each license.
 
+use pkcs8::spki;
 #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 use wasm_bindgen_test::wasm_bindgen_test;
 
