@@ -11,9 +11,9 @@
 // specific language governing permissions and limitations under
 // each license.
 
-use pkcs1::{RsaPublicKey as Pkcs1RsaPublicKey, der::Decode};
 use rsa::{
-    BigUint, RsaPublicKey,
+    PublicKey,
+    pkcs1::DecodeRsaPublicKey,
     pss::{Signature, VerifyingKey},
     sha2::{Sha256, Sha384, Sha512},
     signature::Verifier,
@@ -49,13 +49,8 @@ impl RawSignatureValidator for RsaValidator {
         let spki = SubjectPublicKeyInfoRef::try_from(public_key)
             .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
 
-        let rsa_pub = Pkcs1RsaPublicKey::from_der(spki.subject_public_key.raw_bytes())
-            .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
-
-        let modulus = BigUint::from_bytes_be(rsa_pub.modulus.as_bytes());
-        let exp = BigUint::from_bytes_be(rsa_pub.public_exponent.as_bytes());
-
-        let public_key = RsaPublicKey::new(modulus, exp)
+        // rsa 0.10 (RUSTSEC-2023-0071 fixed) decodes PKCS#1 itself.
+        let public_key = PublicKey::from_pkcs1_der(spki.subject_public_key.raw_bytes())
             .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
 
         let result = match self {

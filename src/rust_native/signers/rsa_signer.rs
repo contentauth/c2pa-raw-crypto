@@ -11,13 +11,10 @@
 // specific language governing permissions and limitations under
 // each license.
 
-use pkcs8::{
-    ObjectIdentifier,
-    der::{SecretDocument, pem::PemLabel},
-};
 use rsa::{
-    BigUint, RsaPrivateKey,
-    pkcs8::PrivateKeyInfo,
+    PrivateKey,
+    pkcs1::RsaPrivateKeyRef,
+    pkcs8::{ObjectIdentifier, PrivateKeyInfoRef, der::Decode},
     pss::SigningKey,
     sha2::{Sha256, Sha384, Sha512},
     signature::{RandomizedSigner, SignatureEncoding},
@@ -36,14 +33,14 @@ enum RsaSigningAlg {
 /// Implements [`RawSigner`] trait using `rsa` crate's implementation of SHA256
 /// + RSA encryption.
 ///
-/// The private key material is held in an `rsa::RsaPrivateKey`, which is
+/// The private key material is held in an `rsa::PrivateKey`, which is
 /// zeroized when this signer is dropped.
 #[derive(ZeroizeOnDrop)]
 pub(crate) struct RsaSigner {
     // `alg` carries no secret material, so it is skipped when zeroizing.
     #[zeroize(skip)]
     alg: RsaSigningAlg,
-    private_key: RsaPrivateKey,
+    private_key: PrivateKey,
 }
 
 // Can't use the OIDs defined at certificate_profile.rs because they're
@@ -59,13 +56,18 @@ impl RsaSigner {
         let pem_str = std::str::from_utf8(private_key)
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
-        let (label, private_key_der) = SecretDocument::from_pem(pem_str)
+        let (label, private_key_der) = rsa::pkcs8::der::pem::decode_vec(pem_str.as_bytes())
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
-        PrivateKeyInfo::validate_pem_label(label)
-            .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
+        let private_key_der = zeroize::Zeroizing::new(private_key_der);
 
-        let pki = PrivateKeyInfo::try_from(private_key_der.as_bytes())
+        if label != "PRIVATE KEY" {
+            return Err(RawSignerError::InvalidSigningCredentials(format!(
+                "unexpected PEM label ({label})"
+            )));
+        }
+
+        let pki = PrivateKeyInfoRef::from_der(&private_key_der)
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
         let oid = &pki.algorithm.oid;
@@ -75,23 +77,16 @@ impl RsaSigner {
             )));
         }
 
-        let pkcs1_key = pkcs1::RsaPrivateKey::try_from(pki.private_key)
+        let pkcs1_key = RsaPrivateKeyRef::try_from(pki.private_key.as_bytes())
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
-        if pkcs1_key.version() != pkcs1::Version::TwoPrime {
+        if pkcs1_key.version() != rsa::pkcs1::Version::TwoPrime {
             return Err(RawSignerError::InvalidSigningCredentials(
                 "multi-prime RSA keys not supported".to_string(),
             ));
         }
 
-        let n = BigUint::from_bytes_be(pkcs1_key.modulus.as_bytes());
-        let e = BigUint::from_bytes_be(pkcs1_key.public_exponent.as_bytes());
-        let d = BigUint::from_bytes_be(pkcs1_key.private_exponent.as_bytes());
-        let prime1 = BigUint::from_bytes_be(pkcs1_key.prime1.as_bytes());
-        let prime2 = BigUint::from_bytes_be(pkcs1_key.prime2.as_bytes());
-        let primes = vec![prime1, prime2];
-
-        let private_key = RsaPrivateKey::from_components(n, e, d, primes)
+        let private_key = PrivateKey::try_from(pkcs1_key)
             .map_err(|e| RawSignerError::InvalidSigningCredentials(e.to_string()))?;
 
         let alg: RsaSigningAlg = match alg {
@@ -107,31 +102,37 @@ impl RsaSigner {
 
         Ok(RsaSigner { alg, private_key })
     }
-}
 
-impl RawSigner for RsaSigner {
-    fn sign(&self, data: &[u8]) -> Result<Vec<u8>, RawSignerError> {
-        let mut rng = rand::thread_rng();
-
-        match self.alg {
+    fn sign_with_rng(
+        &self,
+        rng: &mut impl getrandom::rand_core::TryCryptoRng,
+        data: &[u8],
+    ) -> Result<Vec<u8>, RawSignerError> {
+        let signature = match self.alg {
             RsaSigningAlg::Ps256 => {
                 let s = SigningKey::<Sha256>::new(self.private_key.clone());
-                let sig = s.sign_with_rng(&mut rng, data);
-                Ok(sig.to_bytes().to_vec())
+                s.try_sign_with_rng(rng, data)
             }
 
             RsaSigningAlg::Ps384 => {
                 let s = SigningKey::<Sha384>::new(self.private_key.clone());
-                let sig = s.sign_with_rng(&mut rng, data);
-                Ok(sig.to_bytes().to_vec())
+                s.try_sign_with_rng(rng, data)
             }
 
             RsaSigningAlg::Ps512 => {
                 let s = SigningKey::<Sha512>::new(self.private_key.clone());
-                let sig = s.sign_with_rng(&mut rng, data);
-                Ok(sig.to_bytes().to_vec())
+                s.try_sign_with_rng(rng, data)
             }
         }
+        .map_err(|e| RawSignerError::CryptoLibraryError(e.to_string()))?;
+
+        Ok(signature.to_bytes().to_vec())
+    }
+}
+
+impl RawSigner for RsaSigner {
+    fn sign(&self, data: &[u8]) -> Result<Vec<u8>, RawSignerError> {
+        self.sign_with_rng(&mut getrandom::SysRng, data)
     }
 
     /// An RSASSA-PSS signature is the size of the RSA modulus.
@@ -156,6 +157,41 @@ mod tests {
 
     use super::*;
     use crate::SigningAlg;
+
+    struct FailingRng;
+
+    impl getrandom::rand_core::TryRng for FailingRng {
+        type Error = std::io::Error;
+
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            Err(std::io::Error::other("randomness unavailable"))
+        }
+
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            Err(std::io::Error::other("randomness unavailable"))
+        }
+
+        fn try_fill_bytes(&mut self, _dest: &mut [u8]) -> Result<(), Self::Error> {
+            Err(std::io::Error::other("randomness unavailable"))
+        }
+    }
+
+    impl getrandom::rand_core::TryCryptoRng for FailingRng {}
+
+    #[test]
+    fn randomness_failure_returns_error() {
+        let key = include_bytes!("../../../tests/fixtures/raw_signature/ps256.priv");
+
+        for alg in [SigningAlg::Ps256, SigningAlg::Ps384, SigningAlg::Ps512] {
+            let signer = RsaSigner::from_private_key(key, alg).unwrap();
+
+            let err = signer
+                .sign_with_rng(&mut FailingRng, b"message")
+                .unwrap_err();
+
+            assert!(matches!(err, RawSignerError::CryptoLibraryError(_)));
+        }
+    }
 
     // `RsaSigner` intentionally does not implement `Debug`, so we match the
     // `Err` arm directly rather than using `unwrap_err`.
