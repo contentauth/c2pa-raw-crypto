@@ -18,13 +18,13 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 /// Describes the digital signature algorithms allowed by the C2PA spec.
 ///
-/// Per [§13.2, “Digital Signatures”]:
+/// Per [§12.3.1, “Digital Signatures”]:
 ///
 /// > All digital signatures applied as per the technical requirements of this
 /// > specification shall be generated using one of the digital signature
 /// > algorithms and key types listed as described in this section.
 ///
-/// [§13.2, “Digital Signatures”]: https://spec.c2pa.org/specifications/specifications/2.3/specs/C2PA_Specification.html#_digital_signatures
+/// [§12.3.1, “Digital Signatures”]: https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html#_digital_signatures
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 #[non_exhaustive]
@@ -49,6 +49,15 @@ pub enum SigningAlg {
 
     /// Edwards-Curve DSA (Ed25519 instance only)
     Ed25519,
+
+    /// ECDSA with P-256 and SHA-256 (fully specified; COSE -9)
+    Esp256,
+
+    /// ECDSA with P-384 and SHA-384 (fully specified; COSE -51)
+    Esp384,
+
+    /// ECDSA with P-521 and SHA-512 (fully specified; COSE -52)
+    Esp512,
 }
 
 impl FromStr for SigningAlg {
@@ -56,6 +65,9 @@ impl FromStr for SigningAlg {
 
     fn from_str(alg: &str) -> Result<Self, Self::Err> {
         match alg {
+            "esp256" => Ok(Self::Esp256),
+            "esp384" => Ok(Self::Esp384),
+            "esp512" => Ok(Self::Esp512),
             "es256" => Ok(Self::Es256),
             "es384" => Ok(Self::Es384),
             "es512" => Ok(Self::Es512),
@@ -87,6 +99,9 @@ impl fmt::Display for SigningAlg {
             f,
             "{}",
             match self {
+                Self::Esp256 => "esp256",
+                Self::Esp384 => "esp384",
+                Self::Esp512 => "esp512",
                 Self::Es256 => "es256",
                 Self::Es384 => "es384",
                 Self::Es512 => "es512",
@@ -103,8 +118,7 @@ impl fmt::Display for SigningAlg {
 /// This error is thrown when converting from a string to [`SigningAlg`]
 /// if the algorithm string is unrecognized.
 ///
-/// The string must be one of "es256", "es384", "es512", "ps256", "ps384",
-/// "ps512", or "ed25519".
+/// The string must be a lowercase algorithm name recognized by [`SigningAlg`].
 pub struct UnknownAlgorithmError(pub String);
 
 impl fmt::Display for UnknownAlgorithmError {
@@ -125,6 +139,64 @@ mod tests {
     use wasm_bindgen_test::wasm_bindgen_test;
 
     use crate::{SigningAlg, UnknownAlgorithmError};
+
+    #[test]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(target_os = "wasi")),
+        wasm_bindgen_test
+    )]
+    fn esp_algorithm_names() {
+        for (alg, name) in [
+            (SigningAlg::Esp256, "esp256"),
+            (SigningAlg::Esp384, "esp384"),
+            (SigningAlg::Esp512, "esp512"),
+        ] {
+            assert_eq!(name.parse(), Ok(alg));
+            assert_eq!(alg.to_string(), name);
+            assert!(name.to_uppercase().parse::<SigningAlg>().is_err());
+        }
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(target_os = "wasi")),
+        wasm_bindgen_test
+    )]
+    fn serialized_algorithm_names() {
+        use serde::{
+            Deserialize,
+            de::{IntoDeserializer, value::StrDeserializer},
+        };
+
+        for (alg, name, serialized) in [
+            (SigningAlg::Es256, "es256", "Es256"),
+            (SigningAlg::Es384, "es384", "Es384"),
+            (SigningAlg::Es512, "es512", "Es512"),
+            (SigningAlg::Ps256, "ps256", "Ps256"),
+            (SigningAlg::Ps384, "ps384", "Ps384"),
+            (SigningAlg::Ps512, "ps512", "Ps512"),
+            (SigningAlg::Ed25519, "ed25519", "Ed25519"),
+            (SigningAlg::Esp256, "esp256", "Esp256"),
+            (SigningAlg::Esp384, "esp384", "Esp384"),
+            (SigningAlg::Esp512, "esp512", "Esp512"),
+        ] {
+            for value in [name.to_owned(), name.to_uppercase(), serialized.to_owned()] {
+                let de: StrDeserializer<serde::de::value::Error> =
+                    value.as_str().into_deserializer();
+
+                assert_eq!(SigningAlg::deserialize(de).unwrap(), alg);
+            }
+
+            serde_test::assert_ser_tokens(
+                &alg,
+                &[serde_test::Token::UnitVariant {
+                    name: "SigningAlg",
+                    variant: serialized,
+                }],
+            );
+        }
+    }
 
     #[test]
     #[cfg_attr(

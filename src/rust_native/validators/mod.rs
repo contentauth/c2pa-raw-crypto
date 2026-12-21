@@ -31,6 +31,9 @@ pub(crate) use rsa_validator::RsaValidator;
 /// Returns a validator for the given signing algorithm.
 pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignatureValidator>> {
     match alg {
+        SigningAlg::Esp256 => Some(Box::new(EcdsaValidator::Esp256)),
+        SigningAlg::Esp384 => Some(Box::new(EcdsaValidator::Esp384)),
+        SigningAlg::Esp512 => Some(Box::new(EcdsaValidator::Esp512)),
         SigningAlg::Ed25519 => Some(Box::new(Ed25519Validator {})),
         SigningAlg::Ps256 => Some(Box::new(RsaValidator::Ps256)),
         SigningAlg::Ps384 => Some(Box::new(RsaValidator::Ps384)),

@@ -36,9 +36,15 @@ pub(crate) fn signer_from_private_key(
             rsa_signer::RsaSigner::from_private_key(private_key, alg)?,
         )),
 
-        SigningAlg::Es256 | SigningAlg::Es384 | SigningAlg::Es512 => Ok(Box::new(
-            ecdsa_signer::EcdsaSigner::from_private_key(private_key, alg)?,
-        )),
+        SigningAlg::Es256
+        | SigningAlg::Es384
+        | SigningAlg::Es512
+        | SigningAlg::Esp256
+        | SigningAlg::Esp384
+        | SigningAlg::Esp512 => Ok(Box::new(ecdsa_signer::EcdsaSigner::from_private_key(
+            private_key,
+            alg,
+        )?)),
     }
 }
 
