@@ -275,14 +275,14 @@ that happens to compile.
 
 The pre-1.0 corrections here still require a 0.x release and adoption through
 `c2pa-rs` (or an explicitly recorded equivalent downstream release rehearsal)
-before 1.0 is tagged. The feature-specific snapshots at
-[`cc5247f53d065855de146d3e33962de70a1457d1`](https://github.com/contentauth/c2pa-raw-crypto/tree/cc5247f53d065855de146d3e33962de70a1457d1/.github/public-api)
-are the approved API baseline for the planned 1.0 release, not evidence that
-1.0 has shipped. Later baseline changes require explicit maintainer review.
-The [release checklist](CONTRIBUTING.md#10-release-gate) separates local
-validation from publication, downstream adoption, and verification against the
-approved baseline at the final release revision. No downstream adoption or
-release is implied by these changes.
+before 1.0 is tagged. The existing release process uses `cargo-semver-checks`
+against the latest published crate to identify structural API changes and
+plan version increments; there is no separate API snapshot approval gate.
+The published 1.0 crate establishes the stable baseline. Behavioral contracts
+and supported feature/platform configurations still require their own tests
+and review. The [release checklist](CONTRIBUTING.md#10-release-gate) separates
+local validation from publication, downstream adoption, and final release
+verification. No downstream adoption or release is implied by these changes.
 
 ### Supported platforms
 
