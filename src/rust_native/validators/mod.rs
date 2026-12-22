@@ -29,7 +29,9 @@ mod rsa_validator;
 pub(crate) use rsa_validator::RsaValidator;
 
 /// Returns a validator for the given signing algorithm.
-pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignatureValidator>> {
+pub(crate) fn validator_for_signing_alg(
+    alg: SigningAlg,
+) -> Option<Box<dyn RawSignatureValidator + Send + Sync>> {
     match alg {
         SigningAlg::Esp256 => Some(Box::new(EcdsaValidator::Esp256)),
         SigningAlg::Esp384 => Some(Box::new(EcdsaValidator::Esp384)),
@@ -50,7 +52,7 @@ pub(crate) fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSi
 pub(crate) fn validator_for_sig_and_hash_algs(
     sig_alg: &[u8],
     hash_alg: &[u8],
-) -> Option<Box<dyn RawSignatureValidator>> {
+) -> Option<Box<dyn RawSignatureValidator + Send + Sync>> {
     // Try signature algorithms first.
     if sig_alg == ECDSA_WITH_SHA256_OID.as_bytes() {
         return Some(Box::new(EcdsaValidator::Es256));
@@ -110,6 +112,30 @@ pub(crate) fn validator_for_sig_and_hash_algs(
     }
 
     None
+}
+
+pub(crate) fn rsa_public_key_from_der(
+    public_key: &[u8],
+) -> Result<rsa::PublicKey, crate::RawSignatureValidationError> {
+    use rsa::pkcs1::DecodeRsaPublicKey;
+
+    use crate::RawSignatureValidationError;
+
+    let spki = spki::SubjectPublicKeyInfoRef::try_from(public_key)
+        .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
+
+    if spki.algorithm.oid.as_bytes() != RSA_OID.as_bytes()
+        && spki.algorithm.oid.as_bytes() != RSA_PSS_OID.as_bytes()
+    {
+        return Err(RawSignatureValidationError::InvalidPublicKey);
+    }
+
+    let key = spki
+        .subject_public_key
+        .as_bytes()
+        .ok_or(RawSignatureValidationError::InvalidPublicKey)?;
+
+    rsa::PublicKey::from_pkcs1_der(key).map_err(|_| RawSignatureValidationError::InvalidPublicKey)
 }
 
 #[cfg(test)]

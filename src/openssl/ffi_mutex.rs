@@ -24,6 +24,14 @@ static FFI_MUTEX: Mutex<()> = Mutex::new(());
 ///
 /// Failure to do so has been observed to lead to unexpected behavior including
 /// process crashes.
+///
+/// This public synchronization API is supported for existing downstream C2PA
+/// crates whenever the `openssl` feature is enabled, even if the native backend
+/// takes precedence. It shares the lock used internally by this crate.
+/// It may be removed in a future breaking release (such as 2.0) if those
+/// consumers no longer need OpenSSL coordination; it is not an unstable API.
+/// Do not hold this guard while calling a built-in OpenSSL signer or validator:
+/// those operations acquire the same non-reentrant lock.
 pub struct OpenSslMutex<'a> {
     // The dead code bypass is intentional. We don't need to read the () contents of this guard. We
     // only need to ensure that the guard is dropped when this struct is dropped.
@@ -65,6 +73,9 @@ impl OpenSslMutex<'_> {
 /// considered poisoned for the remainder of the process lifetime.
 ///
 /// See [Rustnomicon: Poisoning] for more information.
+///
+/// This error and its conversions into the public signer/validator error
+/// types follow the same compatibility policy as [`OpenSslMutex`].
 ///
 /// [Rustnomicon: Poisoning]: https://doc.rust-lang.org/nomicon/poisoning.html
 #[derive(Debug, Eq, PartialEq)]

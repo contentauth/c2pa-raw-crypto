@@ -22,7 +22,10 @@ use crate::{
     oids::{EC_PUBLICKEY_OID, PRIME256V1_OID, SECP384R1_OID, SECP521R1_OID},
 };
 
-/// NIST curves supported by `EcdsaValidator`.
+/// NIST curves supported by the built-in ECDSA signers and validators.
+///
+/// This enum is intentionally exhaustive for the three supported curves.
+/// Adding a curve variant requires a breaking release.
 pub enum EcdsaCurve {
     /// NIST curve P-256
     P256,
@@ -48,24 +51,37 @@ impl EcdsaCurve {
 /// Parses an ASN.1 DER-encoded ECDSA signature (`SEQUENCE { r INTEGER, s
 /// INTEGER }`) into its `r` and `s` integer components.
 ///
-/// Returns `None` if `data` is not a syntactically valid DER ECDSA signature.
+/// Requires complete consumption, canonical DER lengths, and minimally encoded
+/// non-negative INTEGERs. Returns `None` for invalid encodings.
 pub fn parse_ec_der_sig(data: &[u8]) -> Option<EcSigComps<'_>> {
     const SEQUENCE_TAG: u8 = 0x30;
     const INTEGER_TAG: u8 = 0x02;
 
-    let (seq_content, _rest) = read_der_tlv(data, SEQUENCE_TAG)?;
+    let (seq_content, trailing) = read_der_tlv(data, SEQUENCE_TAG)?;
     let (r, rest) = read_der_tlv(seq_content, INTEGER_TAG)?;
-    let (s, _) = read_der_tlv(rest, INTEGER_TAG)?;
+    let (s, inner_trailing) = read_der_tlv(rest, INTEGER_TAG)?;
+
+    if !trailing.is_empty() || !inner_trailing.is_empty() {
+        return None;
+    }
+
+    for component in [r, s] {
+        let first = *component.first()?;
+
+        if first & 0x80 != 0 || (first == 0 && component.len() > 1 && component[1] & 0x80 == 0) {
+            return None;
+        }
+    }
 
     Some(EcSigComps { r, s })
 }
 
 /// The `r` and `s` integer components of an ECDSA signature.
 pub struct EcSigComps<'a> {
-    /// The `r` component, as big-endian bytes.
+    /// The `r` INTEGER content octets, including any DER sign-padding byte.
     pub r: &'a [u8],
 
-    /// The `s` component, as big-endian bytes.
+    /// The `s` INTEGER content octets, including any DER sign-padding byte.
     pub s: &'a [u8],
 }
 
@@ -105,76 +121,73 @@ fn read_der_length(input: &[u8]) -> Option<(usize, usize)> {
         return None;
     }
     let bytes = input.get(1..1 + n)?;
+
+    if bytes.first() == Some(&0) {
+        return None;
+    }
+
     let mut len: usize = 0;
     for &b in bytes {
         len = (len << 8) | b as usize;
     }
-    Some((len, 1 + n))
-}
 
-fn truncate_component(component: &str, sig_len: usize) -> Result<&str, RawSignerError> {
-    let offset = component
-        .len()
-        .checked_sub(sig_len)
-        .ok_or_else(|| RawSignerError::InternalError("invalid signature components".to_string()))?;
-    component
-        .get(offset..)
-        .ok_or_else(|| RawSignerError::InternalError("invalid signature components".to_string()))
+    if len < 128 {
+        return None;
+    }
+
+    Some((len, 1 + n))
 }
 
 /// Converts an ASN.1 DER-encoded ECDSA signature to fixed-size IEEE P1363
 /// (`r‖s`) form of length `sig_len` bytes.
+///
+/// `sig_len` must be 64 (P-256), 96 (P-384), or 132 (P-521). Only canonical
+/// DER sign padding is removed; components exceeding the curve's field size
+/// are rejected, never truncated. Scalar validity is checked by validators.
+///
+/// For compatibility this conversion reports malformed DER, oversized
+/// components, and unsupported lengths as [`RawSignerError::InternalError`].
+/// Its diagnostic message is not a stable identifier. Validators map conversion
+/// failures to [`crate::RawSignatureValidationError::InvalidSignature`].
 pub fn der_to_p1363(data: &[u8], sig_len: usize) -> Result<Vec<u8>, RawSignerError> {
-    // P1363 format: r | s
-
     let p = parse_ec_der_sig(data)
         .ok_or_else(|| RawSignerError::InternalError("invalid DER signature".to_string()))?;
 
-    let mut r = const_hex::encode(p.r);
-    let mut s = const_hex::encode(p.s);
-
-    // Check against the supported signature sizes.
     if ![64usize, 96, 132].contains(&sig_len) {
         return Err(RawSignerError::InternalError(
             "unsupported algorithm for der_to_p1363".to_string(),
         ));
     }
 
-    // Pad or truncate as needed.
-    let rp = if r.len() > sig_len {
-        truncate_component(&r, sig_len)?
-    } else {
-        while r.len() != sig_len {
-            r.insert(0, '0');
-        }
-        r.as_ref()
-    };
+    let mut result = vec![0; sig_len];
+    let component_len = sig_len / 2;
 
-    let sp = if s.len() > sig_len {
-        truncate_component(&s, sig_len)?
-    } else {
-        while s.len() != sig_len {
-            s.insert(0, '0');
-        }
-        s.as_ref()
-    };
+    for (component, output) in [p.r, p.s]
+        .into_iter()
+        .zip(result.chunks_exact_mut(component_len))
+    {
+        let component = component.strip_prefix(&[0]).unwrap_or(component);
 
-    if rp.len() != sig_len || rp.len() != sp.len() {
-        return Err(RawSignerError::InternalError(
-            "invalid signature components".to_string(),
-        ));
+        let offset = component_len.checked_sub(component.len()).ok_or_else(|| {
+            RawSignerError::InternalError("invalid signature components".to_string())
+        })?;
+
+        if sig_len == 132 && component.len() == component_len && component[0] > 1 {
+            return Err(RawSignerError::InternalError(
+                "invalid signature components".to_string(),
+            ));
+        }
+
+        output[offset..].copy_from_slice(component);
     }
 
-    // Merge r and s strings.
-    let new_sig = format!("{rp}{sp}");
-
-    // Convert back from hex string to byte array.
-    const_hex::decode(&new_sig)
-        .map_err(|e| RawSignerError::InternalError(format!("invalid signature components {e}")))
+    Ok(result)
 }
 
 /// Returns the [`EcdsaCurve`] for a DER-encoded SubjectPublicKeyInfo
 /// or `None` if the key is not on a supported curve.
+///
+/// This identifies algorithm/curve metadata; it does not validate the point.
 pub fn ec_curve_from_public_key_der(public_key: &[u8]) -> Option<EcdsaCurve> {
     let spki = SubjectPublicKeyInfoRef::try_from(public_key).ok()?;
 
@@ -203,9 +216,15 @@ pub fn ec_curve_from_public_key_der(public_key: &[u8]) -> Option<EcdsaCurve> {
 
 /// Returns the [`EcdsaCurve`] for a DER-encoded PKCS#8 private key
 /// or `None` if the key is not on a supported curve.
+///
+/// This identifies algorithm/curve metadata; it does not validate key material.
 pub fn ec_curve_from_private_key_der(private_key: &[u8]) -> Option<EcdsaCurve> {
     use pkcs8::der::Decode;
     let ec_key = PrivateKeyInfo::from_der(private_key).ok()?;
+
+    if ec_key.algorithm.oid.as_bytes() != EC_PUBLICKEY_OID.as_bytes() {
+        return None;
+    }
 
     let p256_oid = pkcs8::ObjectIdentifier::from_bytes(PRIME256V1_OID.as_bytes()).ok()?;
     let p384_oid = pkcs8::ObjectIdentifier::from_bytes(SECP384R1_OID.as_bytes()).ok()?;
@@ -232,8 +251,7 @@ mod tests {
     use crate::RawSignerError;
 
     /// Builds a DER `SEQUENCE { r INTEGER, s INTEGER }` from raw `r`/`s`
-    /// content octets. Lengths are kept short-form (< 128 bytes) for test
-    /// simplicity.
+    /// content octets.
     fn der_sig(r: &[u8], s: &[u8]) -> Vec<u8> {
         let int = |v: &[u8]| {
             let mut out = vec![0x02u8, v.len() as u8];
@@ -243,7 +261,12 @@ mod tests {
 
         let body: Vec<u8> = int(r).into_iter().chain(int(s)).collect();
 
-        let mut out = vec![0x30u8, body.len() as u8];
+        let mut out = if body.len() < 128 {
+            vec![0x30, body.len() as u8]
+        } else {
+            vec![0x30, 0x81, body.len() as u8]
+        };
+
         out.extend_from_slice(&body);
         out
     }
@@ -314,19 +337,23 @@ mod tests {
     }
 
     #[test]
-    fn truncate_component_rejects_length_underflow() {
-        let err = truncate_component("abc", 4).unwrap_err();
-        assert!(
-            matches!(err, RawSignerError::InternalError(m) if m == "invalid signature components")
-        );
-    }
-
-    #[test]
-    fn truncate_component_rejects_non_character_boundary() {
-        let err = truncate_component("é", 1).unwrap_err();
-        assert!(
-            matches!(err, RawSignerError::InternalError(m) if m == "invalid signature components")
-        );
+    fn parse_rejects_noncanonical_der() {
+        for signature in [
+            vec![0x30, 6, 2, 1, 1, 2, 1, 1, 0],
+            vec![0x30, 7, 2, 1, 1, 2, 1, 1, 0],
+            vec![0x30, 0x81, 6, 2, 1, 1, 2, 1, 1],
+            vec![0x30, 0x82, 0, 6, 2, 1, 1, 2, 1, 1],
+            vec![0x30, 7, 2, 0x81, 1, 1, 2, 1, 1],
+            vec![0x30, 0x80, 2, 1, 1, 2, 1, 1, 0, 0],
+            der_sig(&[], &[1]),
+            der_sig(&[0x80], &[1]),
+            der_sig(&[1], &[0xff]),
+            der_sig(&[0, 1], &[1]),
+            der_sig(&[1], &[0, 0]),
+        ] {
+            assert!(parse_ec_der_sig(&signature).is_none(), "{signature:x?}");
+            assert!(der_to_p1363(&signature, 64).is_err());
+        }
     }
 
     #[test]
@@ -349,7 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn der_to_p1363_truncates_long_components() {
+    fn der_to_p1363_removes_only_sign_padding() {
         // A 33-byte r (DER's leading 0x00 sign byte on a high-bit-set value) is
         // one byte too long for P-256 and must have its leading byte dropped.
         let mut r = vec![0x00u8];
@@ -361,6 +388,34 @@ mod tests {
 
         // The leading 0x00 is gone; the 32 0xab bytes remain as r.
         assert_eq!(p1363[..32], [0xabu8; 32]);
+    }
+
+    #[test]
+    fn der_to_p1363_enforces_component_boundaries() {
+        for (size, width) in [(64, 32), (96, 48), (132, 66)] {
+            let mut value = vec![0xff; width];
+
+            if size == 132 {
+                value[0] = 1;
+            } else {
+                value.insert(0, 0);
+            }
+
+            let encoded = der_sig(&value, &value);
+            let converted = der_to_p1363(&encoded, size).unwrap();
+            assert_eq!(converted.len(), size);
+            assert_eq!(converted[width - 1], 0xff);
+
+            let mut oversized = vec![1; width + 1];
+            assert!(der_to_p1363(&der_sig(&oversized, &[1]), size).is_err());
+            assert!(der_to_p1363(&der_sig(&[1], &oversized), size).is_err());
+
+            if size == 132 {
+                oversized = vec![0xff; width];
+                oversized[0] = 2;
+                assert!(der_to_p1363(&der_sig(&oversized, &[1]), size).is_err());
+            }
+        }
     }
 
     #[test]
@@ -432,6 +487,20 @@ mod tests {
     #[test]
     fn ec_curve_from_private_key_der_rejects_garbage() {
         assert!(ec_curve_from_private_key_der(&[0x00, 0x01, 0x02]).is_none());
+    }
+
+    #[test]
+    fn ec_curve_from_private_key_der_requires_ec_algorithm() {
+        let pem = include_str!("../tests/fixtures/raw_signature/es256.priv");
+        let (_, document) = pkcs8::der::SecretDocument::from_pem(pem).unwrap();
+        let mut der = document.as_bytes().to_vec();
+        let oid = EC_PUBLICKEY_OID.as_bytes();
+        let index = der
+            .windows(oid.len())
+            .position(|bytes| bytes == oid)
+            .unwrap();
+        der[index + oid.len() - 1] ^= 1;
+        assert!(ec_curve_from_private_key_der(&der).is_none());
     }
 
     // PEM decoding needs the `pem` feature enabled by the rust-native deps.

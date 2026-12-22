@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+
+* **Breaking:** ES256/ES384/ES512 now bind keys to P-256/P-384/P-521, and
+  ECDSA verification rejects noncanonical DER, trailing data, and oversized
+  components rather than truncating or retrying malformed signatures.
+* **Breaking:** Built-in validator factories now return `Send + Sync` objects.
+  The signer and validator traits remain externally implementable without new
+  required methods or supertrait bounds.
+* Align malformed-key and signature error categories across backends while
+  retaining the existing error enums, diagnostic payloads, and text formats.
+* Document the retained EC helpers and public OpenSSL mutex/conversions,
+  feature/key-format differences, and the primarily C2PA integration support
+  contract. Mutex removal would require a proper future breaking release.
+
+### Added
+
+* Feature-specific linting and reviewed public API snapshot checks.
+* A runnable sign/validate example, executable example tests, and a
+  compile-checked documentation example.
+
+These pre-1.0 changes still require a 0.x release and downstream adoption or
+an agreed release rehearsal before 1.0; neither is implied by this entry.
+
 ## [0.4.0](https://github.com/contentauth/c2pa-raw-crypto/compare/v0.3.0...v0.4.0)
 _21 December 2026_
 

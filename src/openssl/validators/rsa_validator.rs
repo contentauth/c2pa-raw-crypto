@@ -18,7 +18,10 @@ use openssl::{
     sign::{RsaPssSaltlen, Verifier},
 };
 
-use crate::{RawSignatureValidationError, RawSignatureValidator, openssl::OpenSslMutex};
+use crate::{
+    RawSignatureValidationError, RawSignatureValidator,
+    openssl::{OpenSslMutex, validators::public_key_from_der},
+};
 
 /// Validate raw signatures with one of the RSA-PSS signature algorithms.
 pub(crate) enum RsaValidator {
@@ -40,7 +43,13 @@ impl RawSignatureValidator for RsaValidator {
         public_key: &[u8],
     ) -> Result<(), RawSignatureValidationError> {
         let _openssl = OpenSslMutex::acquire()?;
-        let rsa = Rsa::public_key_from_der(public_key)?;
+        let rsa = public_key_from_der(public_key)?
+            .rsa()
+            .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
+
+        if u32::try_from(sig.len()).ok() != Some(rsa.size()) {
+            return Err(RawSignatureValidationError::InvalidSignature);
+        }
 
         // Rebuild RSA keys to eliminate incompatible values.
         let n = rsa.n().to_owned()?;
@@ -92,16 +101,13 @@ mod tests {
     const SAMPLE_DATA: &[u8] = b"some sample content to sign";
 
     #[test]
-    fn unparseable_public_key_is_crypto_error() {
+    fn unparseable_public_key_is_invalid_public_key() {
         let sig = include_bytes!("../../../tests/fixtures/raw_signature/ps256.raw_sig");
 
         let err = RsaValidator::Ps256
             .validate(sig, SAMPLE_DATA, &[0x00, 0x01, 0x02])
             .unwrap_err();
 
-        assert!(matches!(
-            err,
-            RawSignatureValidationError::CryptoLibraryError(_)
-        ));
+        assert!(matches!(err, RawSignatureValidationError::InvalidPublicKey));
     }
 }

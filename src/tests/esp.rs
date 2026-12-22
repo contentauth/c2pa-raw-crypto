@@ -259,8 +259,7 @@ fn esp_rejects_valid_ecdsa_with_wrong_curve() {
             signer.sign_to_vec().unwrap()
         };
 
-        // The corresponding legacy ES validator still permits curve selection
-        // from the key; ESP must reject even a cryptographically valid signature.
+        // Both ES and ESP must reject a key on the wrong curve.
         let legacy = match alg {
             SigningAlg::Esp256 => SigningAlg::Es256,
             SigningAlg::Esp384 => SigningAlg::Es384,
@@ -268,16 +267,15 @@ fn esp_rejects_valid_ecdsa_with_wrong_curve() {
             _ => unreachable!(),
         };
 
-        validator_for_signing_alg(legacy)
-            .unwrap()
-            .validate(&signature, b"message", wrong_public)
-            .unwrap();
-
-        assert!(
-            validator_for_signing_alg(alg)
-                .unwrap()
-                .validate(&signature, b"message", wrong_public)
-                .is_err()
-        );
+        for algorithm in [legacy, alg] {
+            assert_eq!(
+                validator_for_signing_alg(algorithm).unwrap().validate(
+                    &signature,
+                    b"message",
+                    wrong_public
+                ),
+                Err(crate::RawSignatureValidationError::InvalidPublicKey)
+            );
+        }
     }
 }

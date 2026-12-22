@@ -12,10 +12,14 @@
 // each license.
 
 use curve25519_dalek::edwards::CompressedEdwardsY;
-use openssl::{pkey::PKey, sign::Verifier};
+use openssl::sign::Verifier;
 use spki::SubjectPublicKeyInfoRef;
 
-use crate::{RawSignatureValidationError, RawSignatureValidator, openssl::OpenSslMutex};
+use crate::{
+    RawSignatureValidationError, RawSignatureValidator,
+    oids::ED25519_OID,
+    openssl::{OpenSslMutex, validators::public_key_from_der},
+};
 
 /// Validates raw signatures with the Ed25519 signature algorithm.
 pub(crate) struct Ed25519Validator {}
@@ -33,7 +37,14 @@ impl RawSignatureValidator for Ed25519Validator {
         let spki = SubjectPublicKeyInfoRef::try_from(public_key)
             .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
 
-        let raw_public_key = spki.subject_public_key.raw_bytes();
+        if spki.algorithm.oid.as_bytes() != ED25519_OID.as_bytes() {
+            return Err(RawSignatureValidationError::InvalidPublicKey);
+        }
+
+        let raw_public_key = spki
+            .subject_public_key
+            .as_bytes()
+            .ok_or(RawSignatureValidationError::InvalidPublicKey)?;
         let key_bytes: [u8; 32] = raw_public_key
             .try_into()
             .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
@@ -46,7 +57,11 @@ impl RawSignatureValidator for Ed25519Validator {
             return Err(RawSignatureValidationError::InvalidPublicKey);
         }
 
-        let public_key = PKey::public_key_from_der(public_key)?;
+        let public_key = public_key_from_der(public_key)?;
+
+        if sig.len() != 64 {
+            return Err(RawSignatureValidationError::InvalidSignature);
+        }
 
         if Verifier::new_without_digest(&public_key)?.verify_oneshot(sig, data)? {
             Ok(())

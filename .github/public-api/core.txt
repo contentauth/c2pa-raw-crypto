@@ -1,0 +1,175 @@
+pub mod c2pa_raw_crypto
+pub mod c2pa_raw_crypto::ec_utils
+pub enum c2pa_raw_crypto::ec_utils::EcdsaCurve
+pub c2pa_raw_crypto::ec_utils::EcdsaCurve::P256
+pub c2pa_raw_crypto::ec_utils::EcdsaCurve::P384
+pub c2pa_raw_crypto::ec_utils::EcdsaCurve::P521
+impl c2pa_raw_crypto::ec_utils::EcdsaCurve
+pub fn c2pa_raw_crypto::ec_utils::EcdsaCurve::p1363_sig_len(&self) -> usize
+impl core::marker::Freeze for c2pa_raw_crypto::ec_utils::EcdsaCurve
+impl core::marker::Send for c2pa_raw_crypto::ec_utils::EcdsaCurve
+impl core::marker::Sync for c2pa_raw_crypto::ec_utils::EcdsaCurve
+impl core::marker::Unpin for c2pa_raw_crypto::ec_utils::EcdsaCurve
+impl core::marker::UnsafeUnpin for c2pa_raw_crypto::ec_utils::EcdsaCurve
+impl core::panic::unwind_safe::RefUnwindSafe for c2pa_raw_crypto::ec_utils::EcdsaCurve
+impl core::panic::unwind_safe::UnwindSafe for c2pa_raw_crypto::ec_utils::EcdsaCurve
+pub struct c2pa_raw_crypto::ec_utils::EcSigComps<'a>
+pub c2pa_raw_crypto::ec_utils::EcSigComps::r: &'a [u8]
+pub c2pa_raw_crypto::ec_utils::EcSigComps::s: &'a [u8]
+impl<'a> core::marker::Freeze for c2pa_raw_crypto::ec_utils::EcSigComps<'a>
+impl<'a> core::marker::Send for c2pa_raw_crypto::ec_utils::EcSigComps<'a>
+impl<'a> core::marker::Sync for c2pa_raw_crypto::ec_utils::EcSigComps<'a>
+impl<'a> core::marker::Unpin for c2pa_raw_crypto::ec_utils::EcSigComps<'a>
+impl<'a> core::marker::UnsafeUnpin for c2pa_raw_crypto::ec_utils::EcSigComps<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for c2pa_raw_crypto::ec_utils::EcSigComps<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for c2pa_raw_crypto::ec_utils::EcSigComps<'a>
+pub fn c2pa_raw_crypto::ec_utils::der_to_p1363(&[u8], usize) -> core::result::Result<alloc::vec::Vec<u8>, c2pa_raw_crypto::RawSignerError>
+pub fn c2pa_raw_crypto::ec_utils::ec_curve_from_private_key_der(&[u8]) -> core::option::Option<c2pa_raw_crypto::ec_utils::EcdsaCurve>
+pub fn c2pa_raw_crypto::ec_utils::ec_curve_from_public_key_der(&[u8]) -> core::option::Option<c2pa_raw_crypto::ec_utils::EcdsaCurve>
+pub fn c2pa_raw_crypto::ec_utils::parse_ec_der_sig(&[u8]) -> core::option::Option<c2pa_raw_crypto::ec_utils::EcSigComps<'_>>
+pub mod c2pa_raw_crypto::oids
+pub const c2pa_raw_crypto::oids::ECDSA_WITH_SHA256_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::ECDSA_WITH_SHA384_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::ECDSA_WITH_SHA512_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::EC_PUBLICKEY_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::ED25519_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::PRIME256V1_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::RSA_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::RSA_PSS_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SECP384R1_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SECP521R1_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SHA1_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SHA1_WITH_RSAENCRYPTION_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SHA256_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SHA256_WITH_RSAENCRYPTION_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SHA384_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SHA384_WITH_RSAENCRYPTION_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SHA512_OID: c2pa_raw_crypto::Oid<'static>
+pub const c2pa_raw_crypto::oids::SHA512_WITH_RSAENCRYPTION_OID: c2pa_raw_crypto::Oid<'static>
+#[non_exhaustive] pub enum c2pa_raw_crypto::RawSignatureValidationError
+pub c2pa_raw_crypto::RawSignatureValidationError::CryptoLibraryError(alloc::string::String)
+pub c2pa_raw_crypto::RawSignatureValidationError::InternalError(alloc::string::String)
+pub c2pa_raw_crypto::RawSignatureValidationError::InvalidPublicKey
+pub c2pa_raw_crypto::RawSignatureValidationError::InvalidSignature
+pub c2pa_raw_crypto::RawSignatureValidationError::SignatureMismatch
+pub c2pa_raw_crypto::RawSignatureValidationError::UnsupportedAlgorithm
+impl core::cmp::Eq for c2pa_raw_crypto::RawSignatureValidationError
+impl core::cmp::PartialEq for c2pa_raw_crypto::RawSignatureValidationError
+pub fn c2pa_raw_crypto::RawSignatureValidationError::eq(&self, &c2pa_raw_crypto::RawSignatureValidationError) -> bool
+impl core::error::Error for c2pa_raw_crypto::RawSignatureValidationError
+impl core::fmt::Debug for c2pa_raw_crypto::RawSignatureValidationError
+pub fn c2pa_raw_crypto::RawSignatureValidationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for c2pa_raw_crypto::RawSignatureValidationError
+pub fn c2pa_raw_crypto::RawSignatureValidationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for c2pa_raw_crypto::RawSignatureValidationError
+impl core::marker::Freeze for c2pa_raw_crypto::RawSignatureValidationError
+impl core::marker::Send for c2pa_raw_crypto::RawSignatureValidationError
+impl core::marker::Sync for c2pa_raw_crypto::RawSignatureValidationError
+impl core::marker::Unpin for c2pa_raw_crypto::RawSignatureValidationError
+impl core::marker::UnsafeUnpin for c2pa_raw_crypto::RawSignatureValidationError
+impl core::panic::unwind_safe::RefUnwindSafe for c2pa_raw_crypto::RawSignatureValidationError
+impl core::panic::unwind_safe::UnwindSafe for c2pa_raw_crypto::RawSignatureValidationError
+#[non_exhaustive] pub enum c2pa_raw_crypto::RawSignerError
+pub c2pa_raw_crypto::RawSignerError::CryptoLibraryError(alloc::string::String)
+pub c2pa_raw_crypto::RawSignerError::InternalError(alloc::string::String)
+pub c2pa_raw_crypto::RawSignerError::InvalidSigningCredentials(alloc::string::String)
+pub c2pa_raw_crypto::RawSignerError::NoCryptoBackend
+pub c2pa_raw_crypto::RawSignerError::UnsupportedAlgorithm(c2pa_raw_crypto::SigningAlg)
+impl core::cmp::Eq for c2pa_raw_crypto::RawSignerError
+impl core::cmp::PartialEq for c2pa_raw_crypto::RawSignerError
+pub fn c2pa_raw_crypto::RawSignerError::eq(&self, &c2pa_raw_crypto::RawSignerError) -> bool
+impl core::error::Error for c2pa_raw_crypto::RawSignerError
+impl core::fmt::Debug for c2pa_raw_crypto::RawSignerError
+pub fn c2pa_raw_crypto::RawSignerError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for c2pa_raw_crypto::RawSignerError
+pub fn c2pa_raw_crypto::RawSignerError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for c2pa_raw_crypto::RawSignerError
+impl core::marker::Freeze for c2pa_raw_crypto::RawSignerError
+impl core::marker::Send for c2pa_raw_crypto::RawSignerError
+impl core::marker::Sync for c2pa_raw_crypto::RawSignerError
+impl core::marker::Unpin for c2pa_raw_crypto::RawSignerError
+impl core::marker::UnsafeUnpin for c2pa_raw_crypto::RawSignerError
+impl core::panic::unwind_safe::RefUnwindSafe for c2pa_raw_crypto::RawSignerError
+impl core::panic::unwind_safe::UnwindSafe for c2pa_raw_crypto::RawSignerError
+#[non_exhaustive] pub enum c2pa_raw_crypto::SigningAlg
+pub c2pa_raw_crypto::SigningAlg::Ed25519
+pub c2pa_raw_crypto::SigningAlg::Es256
+pub c2pa_raw_crypto::SigningAlg::Es384
+pub c2pa_raw_crypto::SigningAlg::Es512
+pub c2pa_raw_crypto::SigningAlg::Esp256
+pub c2pa_raw_crypto::SigningAlg::Esp384
+pub c2pa_raw_crypto::SigningAlg::Esp512
+pub c2pa_raw_crypto::SigningAlg::Ps256
+pub c2pa_raw_crypto::SigningAlg::Ps384
+pub c2pa_raw_crypto::SigningAlg::Ps512
+impl core::clone::Clone for c2pa_raw_crypto::SigningAlg
+pub fn c2pa_raw_crypto::SigningAlg::clone(&self) -> c2pa_raw_crypto::SigningAlg
+impl core::cmp::Eq for c2pa_raw_crypto::SigningAlg
+impl core::cmp::PartialEq for c2pa_raw_crypto::SigningAlg
+pub fn c2pa_raw_crypto::SigningAlg::eq(&self, &c2pa_raw_crypto::SigningAlg) -> bool
+impl core::fmt::Debug for c2pa_raw_crypto::SigningAlg
+pub fn c2pa_raw_crypto::SigningAlg::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for c2pa_raw_crypto::SigningAlg
+pub fn c2pa_raw_crypto::SigningAlg::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::result::Result<(), core::fmt::Error>
+impl core::marker::Copy for c2pa_raw_crypto::SigningAlg
+impl core::marker::StructuralPartialEq for c2pa_raw_crypto::SigningAlg
+impl core::str::traits::FromStr for c2pa_raw_crypto::SigningAlg
+pub type c2pa_raw_crypto::SigningAlg::Err = c2pa_raw_crypto::UnknownAlgorithmError
+pub fn c2pa_raw_crypto::SigningAlg::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for c2pa_raw_crypto::SigningAlg
+impl core::marker::Send for c2pa_raw_crypto::SigningAlg
+impl core::marker::Sync for c2pa_raw_crypto::SigningAlg
+impl core::marker::Unpin for c2pa_raw_crypto::SigningAlg
+impl core::marker::UnsafeUnpin for c2pa_raw_crypto::SigningAlg
+impl core::panic::unwind_safe::RefUnwindSafe for c2pa_raw_crypto::SigningAlg
+impl core::panic::unwind_safe::UnwindSafe for c2pa_raw_crypto::SigningAlg
+pub struct c2pa_raw_crypto::Oid<'a>
+impl<'a> c2pa_raw_crypto::Oid<'a>
+pub fn c2pa_raw_crypto::Oid<'a>::as_bytes(&self) -> &[u8]
+pub const fn c2pa_raw_crypto::Oid<'a>::new(&'a [u8]) -> Self
+impl<'a> core::clone::Clone for c2pa_raw_crypto::Oid<'a>
+pub fn c2pa_raw_crypto::Oid<'a>::clone(&self) -> c2pa_raw_crypto::Oid<'a>
+impl<'a> core::cmp::Eq for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::cmp::PartialEq for c2pa_raw_crypto::Oid<'a>
+pub fn c2pa_raw_crypto::Oid<'a>::eq(&self, &c2pa_raw_crypto::Oid<'a>) -> bool
+impl<'a> core::convert::From<&'a [u8]> for c2pa_raw_crypto::Oid<'a>
+pub fn c2pa_raw_crypto::Oid<'a>::from(&'a [u8]) -> Self
+impl<'a> core::fmt::Debug for c2pa_raw_crypto::Oid<'a>
+pub fn c2pa_raw_crypto::Oid<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::hash::Hash for c2pa_raw_crypto::Oid<'a>
+pub fn c2pa_raw_crypto::Oid<'a>::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl<'a> core::marker::Copy for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::marker::StructuralPartialEq for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::marker::Freeze for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::marker::Send for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::marker::Sync for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::marker::Unpin for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::marker::UnsafeUnpin for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for c2pa_raw_crypto::Oid<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for c2pa_raw_crypto::Oid<'a>
+pub struct c2pa_raw_crypto::UnknownAlgorithmError(pub alloc::string::String)
+impl core::cmp::Eq for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::cmp::PartialEq for c2pa_raw_crypto::UnknownAlgorithmError
+pub fn c2pa_raw_crypto::UnknownAlgorithmError::eq(&self, &c2pa_raw_crypto::UnknownAlgorithmError) -> bool
+impl core::error::Error for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::fmt::Debug for c2pa_raw_crypto::UnknownAlgorithmError
+pub fn c2pa_raw_crypto::UnknownAlgorithmError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for c2pa_raw_crypto::UnknownAlgorithmError
+pub fn c2pa_raw_crypto::UnknownAlgorithmError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::result::Result<(), core::fmt::Error>
+impl core::marker::StructuralPartialEq for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::marker::Freeze for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::marker::Send for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::marker::Sync for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::marker::Unpin for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::marker::UnsafeUnpin for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::panic::unwind_safe::RefUnwindSafe for c2pa_raw_crypto::UnknownAlgorithmError
+impl core::panic::unwind_safe::UnwindSafe for c2pa_raw_crypto::UnknownAlgorithmError
+pub trait c2pa_raw_crypto::RawSignatureValidator
+pub fn c2pa_raw_crypto::RawSignatureValidator::validate(&self, &[u8], &[u8], &[u8]) -> core::result::Result<(), c2pa_raw_crypto::RawSignatureValidationError>
+pub trait c2pa_raw_crypto::RawSigner
+pub fn c2pa_raw_crypto::RawSigner::alg(&self) -> c2pa_raw_crypto::SigningAlg
+pub fn c2pa_raw_crypto::RawSigner::max_signature_size(&self) -> usize
+pub fn c2pa_raw_crypto::RawSigner::sign(&self, &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, c2pa_raw_crypto::RawSignerError>
+pub fn c2pa_raw_crypto::signer_from_private_key(&[u8], c2pa_raw_crypto::SigningAlg) -> core::result::Result<alloc::boxed::Box<(dyn c2pa_raw_crypto::RawSigner + core::marker::Send + core::marker::Sync)>, c2pa_raw_crypto::RawSignerError>
+pub fn c2pa_raw_crypto::validator_for_sig_and_hash_algs(&c2pa_raw_crypto::Oid<'_>, &c2pa_raw_crypto::Oid<'_>) -> core::option::Option<alloc::boxed::Box<(dyn c2pa_raw_crypto::RawSignatureValidator + core::marker::Send + core::marker::Sync)>>
+pub fn c2pa_raw_crypto::validator_for_signing_alg(c2pa_raw_crypto::SigningAlg) -> core::option::Option<alloc::boxed::Box<(dyn c2pa_raw_crypto::RawSignatureValidator + core::marker::Send + core::marker::Sync)>>

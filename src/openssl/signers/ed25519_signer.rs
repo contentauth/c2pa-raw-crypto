@@ -12,7 +12,7 @@
 // each license.
 
 use openssl::{
-    pkey::{PKey, Private},
+    pkey::{Id, PKey, Private},
     sign::Signer,
 };
 
@@ -31,7 +31,15 @@ pub(crate) struct Ed25519Signer {
 impl Ed25519Signer {
     pub(crate) fn from_private_key(private_key: &[u8]) -> Result<Self, RawSignerError> {
         let _openssl = OpenSslMutex::acquire()?;
-        let private_key = PKey::private_key_from_pem(private_key)?;
+        let private_key = PKey::private_key_from_pem(private_key)
+            .map_err(|err| RawSignerError::InvalidSigningCredentials(err.to_string()))?;
+
+        if private_key.id() != Id::ED25519 {
+            return Err(RawSignerError::InvalidSigningCredentials(
+                "Ed25519 requires an Ed25519 private key".to_string(),
+            ));
+        }
+
         Ok(Ed25519Signer { private_key })
     }
 }
@@ -64,6 +72,6 @@ mod tests {
             panic!("expected error");
         };
 
-        assert!(matches!(err, RawSignerError::CryptoLibraryError(_)));
+        assert!(matches!(err, RawSignerError::InvalidSigningCredentials(_)));
     }
 }

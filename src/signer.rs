@@ -23,6 +23,10 @@ use crate::SigningAlg;
 /// signing certificate chain. Higher-level concerns — the certificate chain,
 /// RFC 3161 time stamping, OCSP stapling, and COSE framing — are the
 /// responsibility of the calling code.
+///
+/// External implementations (including remote signers) are supported. The
+/// trait itself does not require thread safety; built-in factories return
+/// implementations that are both `Send` and `Sync`.
 pub trait RawSigner {
     /// Returns a raw signature over the original byte slice.
     fn sign(&self, data: &[u8]) -> Result<Vec<u8>, RawSignerError>;
@@ -43,6 +47,11 @@ pub trait RawSigner {
 }
 
 /// Describes errors that can be identified when generating a raw signature.
+///
+/// Variants are the machine-readable contract. String payloads preserve
+/// diagnostics but their wording is not stable and must not be parsed.
+/// Equality compares the variant and its complete payload, not just its
+/// category. Backend errors currently retain text, not an error source chain.
 #[derive(Debug, Eq, Error, PartialEq)]
 #[non_exhaustive]
 pub enum RawSignerError {
@@ -123,7 +132,7 @@ pub fn signer_from_private_key(
         not(feature = "rust_native_crypto")
     ))]
     {
-        return crate::openssl::signers::signer_from_private_key(&private_key, alg);
+        crate::openssl::signers::signer_from_private_key(&private_key, alg)
     }
 
     #[cfg(not(any(

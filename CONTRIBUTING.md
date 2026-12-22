@@ -44,6 +44,39 @@ When updating an action, retain a full commit SHA in `uses` and a comment naming
 the corresponding version or branch; Dependabot maintains these references.
 Pinned Rust toolchain actions must specify the toolchain explicitly.
 
+#### Public API compatibility
+
+The reviewed public API snapshots in `.github/public-api/` cover default,
+no-backend, native-only, OpenSSL-only, and combined features. Native-only and
+no-backend intentionally share the same `core.txt` API. CI compares every
+configuration independently and runs warnings-denied Clippy plus the
+downstream-style contract and example tests for each configuration. Wasm keeps
+its existing native/no-backend checks; OpenSSL and all-features are unsupported
+there.
+
+Snapshots use `cargo-public-api` 0.52.0 and `nightly-2026-07-12` rustdoc JSON.
+Only blanket implementations are omitted: exported types, fields, functions,
+trait implementations, derived traits, and auto traits remain reviewed.
+To regenerate after an intentional API change:
+
+```sh
+cargo +stable install cargo-public-api --version 0.52.0 --locked
+cargo +nightly-2026-07-12 public-api --no-default-features --color never --omit blanket-impls > .github/public-api/core.txt
+cargo +nightly-2026-07-12 public-api --color never --omit blanket-impls > .github/public-api/default.txt
+cargo +nightly-2026-07-12 public-api --no-default-features --features openssl --color never --omit blanket-impls > .github/public-api/openssl.txt
+cargo +nightly-2026-07-12 public-api --all-features --color never --omit blanket-impls > .github/public-api/combined.txt
+```
+
+Review the diff rather than blindly accepting regenerated snapshots.
+Check native-only against `core.txt` as CI does. Toolchain/tool updates must
+be reviewed separately from functional API changes. These snapshots are the
+pre-1.0 contract candidate; review and freeze them at the actual 1.0 release
+commit as the initial stable baseline. A snapshot update does not itself
+authorize a breaking change: after 1.0, removals or incompatible signature,
+field, trait-bound, or encoding changes require a major release and migration
+notes. Additive changes require compatibility review too; behavioral contracts
+remain covered by tests and documentation rather than this structural gate.
+
 Before opening a pull request, run
 `cargo deny --all-features check bans licenses sources` to check dependency policy.
 Duplicate-version exceptions in `deny.toml` are bounded to specific dependency
@@ -101,6 +134,37 @@ and subsequent dependency updates. If a 0.3 maintenance branch is needed,
 create it from that tag, not from current `main`, and cherry-pick only the
 intended fixes. Creating or publishing a maintenance release is a separate
 operation; this policy does not create a branch, move a tag, or publish a crate.
+
+#### 1.0 release gate
+
+The release work is not complete merely because local checks pass. Before
+tagging 1.0, complete and record the following on the release issue:
+
+- Publish the contract corrections in a 0.x release first, recording its
+  version and commit. Publication requires a separate authorized release step.
+- Update `c2pa-rs` to that published version and record the downstream PR or
+  commit and successful relevant CI/integration results. An explicitly agreed
+  equivalent downstream release rehearsal may substitute; a local unit test
+  is not evidence of adoption.
+- Record commands, toolchains, platforms, and results for default, no-backend,
+  native-only, OpenSSL-only, and combined test/lint configurations, doctests,
+  the executable public example, dependency policy, packaging, and the
+  feature-specific API snapshot comparisons.
+- Confirm supported-platform CI, including MSRV 1.96.0, browser Wasm/WASI
+  without OpenSSL, and the documented device build-only targets. Local macOS
+  results do not prove other platform support.
+- Review the final API snapshots and contract documentation against the
+  release commit and establish that commit as the initial stable baseline.
+  Resolve the milestone issues' remaining evidence requirements explicitly;
+  do not infer completion from an implementation commit.
+
+Pre-1.0 downstream migration includes stricter ES curve/DER input checks and
+the validator factories' stronger `Send + Sync` return types. Code explicitly
+spelling the old factory function-pointer or container types may need updates.
+The traits remain externally implementable, existing algorithm text formats
+remain unchanged, and the public OpenSSL mutex remains available under the
+existing feature. Any future removal of that supported mutex requires a proper
+breaking release (for example 2.0), not an unstable-feature exception.
 
 We encourage you to raise an issue in GitHub before starting work on a major addition to the crate.
 This will give us an opportunity to discuss API design and avoid duplicate efforts.

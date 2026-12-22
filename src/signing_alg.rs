@@ -25,6 +25,12 @@ use serde::{Deserialize, Deserializer, Serialize};
 /// > algorithms and key types listed as described in this section.
 ///
 /// [§12.3.1, “Digital Signatures”]: https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html#_digital_signatures
+///
+/// [`Display`](fmt::Display) and [`FromStr`] use lowercase names (`es256`).
+/// With `serde`, serialization preserves the Rust variant names (`Es256`) and
+/// deserialization accepts any letter case for compatibility with existing
+/// persisted configuration. Whitespace, punctuation aliases, and unknown
+/// algorithms are rejected; there is no implicit default algorithm.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 #[non_exhaustive]
@@ -119,6 +125,8 @@ impl fmt::Display for SigningAlg {
 /// if the algorithm string is unrecognized.
 ///
 /// The string must be a lowercase algorithm name recognized by [`SigningAlg`].
+/// The public field preserves the original, unrecognized `FromStr` input.
+/// Equality includes that exact input; the display message is diagnostic text.
 pub struct UnknownAlgorithmError(pub String);
 
 impl fmt::Display for UnknownAlgorithmError {
@@ -181,6 +189,11 @@ mod tests {
             (SigningAlg::Esp384, "esp384", "Esp384"),
             (SigningAlg::Esp512, "esp512", "Esp512"),
         ] {
+            assert_eq!(alg.to_string(), name);
+            assert_eq!(name.parse::<SigningAlg>(), Ok(alg));
+            assert!(name.to_uppercase().parse::<SigningAlg>().is_err());
+            assert!(serialized.parse::<SigningAlg>().is_err());
+
             for value in [name.to_owned(), name.to_uppercase(), serialized.to_owned()] {
                 let de: StrDeserializer<serde::de::value::Error> =
                     value.as_str().into_deserializer();
@@ -221,14 +234,39 @@ mod tests {
         all(target_arch = "wasm32", not(target_os = "wasi")),
         wasm_bindgen_test
     )]
+    fn text_rejects_aliases_and_preserves_unknown_input() {
+        for value in [
+            "ES256", "Es256", " es256", "es256 ", "ES-256", "", "unknown",
+        ] {
+            assert_eq!(
+                value.parse::<SigningAlg>(),
+                Err(UnknownAlgorithmError(value.to_owned()))
+            );
+        }
+    }
+
+    #[test]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(target_os = "wasi")),
+        wasm_bindgen_test
+    )]
     fn signing_alg_impl_display() {
-        assert_eq!(format!("{}", SigningAlg::Es256), "es256");
-        assert_eq!(format!("{}", SigningAlg::Es384), "es384");
-        assert_eq!(format!("{}", SigningAlg::Es512), "es512");
-        assert_eq!(format!("{}", SigningAlg::Ps256), "ps256");
-        assert_eq!(format!("{}", SigningAlg::Ps384), "ps384");
-        assert_eq!(format!("{}", SigningAlg::Ps512), "ps512");
-        assert_eq!(format!("{}", SigningAlg::Ed25519), "ed25519");
+        for (alg, name) in [
+            (SigningAlg::Es256, "es256"),
+            (SigningAlg::Es384, "es384"),
+            (SigningAlg::Es512, "es512"),
+            (SigningAlg::Ps256, "ps256"),
+            (SigningAlg::Ps384, "ps384"),
+            (SigningAlg::Ps512, "ps512"),
+            (SigningAlg::Ed25519, "ed25519"),
+            (SigningAlg::Esp256, "esp256"),
+            (SigningAlg::Esp384, "esp384"),
+            (SigningAlg::Esp512, "esp512"),
+        ] {
+            assert_eq!(alg.to_string(), name);
+            assert_eq!(name.parse::<SigningAlg>(), Ok(alg));
+            assert!(name.to_uppercase().parse::<SigningAlg>().is_err());
+        }
     }
 
     #[test]
