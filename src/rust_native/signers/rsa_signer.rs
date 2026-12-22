@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn rejects_non_rsa_key_oid() {
         // A syntactically valid PKCS#8 PEM, but an EC key rather than RSA.
-        let ec_key = include_bytes!("../../../tests/fixtures/raw_signature/es256.priv");
+        let ec_key = include_bytes!("../../../examples/fixtures/es256.priv");
 
         let Err(err) = RsaSigner::from_private_key(ec_key, SigningAlg::Ps256) else {
             panic!("expected error");

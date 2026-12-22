@@ -161,7 +161,7 @@ mod tests {
     fn invalid_signature_rejected() {
         // Valid P-256 public key, but a signature too short to be a valid
         // fixed-size ECDSA signature.
-        let pub_key = include_bytes!("../../../tests/fixtures/raw_signature/es256.pub_key");
+        let pub_key = include_bytes!("../../../examples/fixtures/es256.pub_key");
 
         assert_eq!(
             EcdsaValidator::Es256

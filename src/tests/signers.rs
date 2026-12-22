@@ -44,7 +44,7 @@ fn check_signer(
     wasm_bindgen_test
 )]
 fn es256() {
-    let private_key = include_bytes!("../../tests/fixtures/raw_signature/es256.priv");
+    let private_key = include_bytes!("../../examples/fixtures/es256.priv");
 
     let Some(signer) = check_signer(signer_from_private_key(private_key, SigningAlg::Es256)) else {
         return;
@@ -59,7 +59,7 @@ fn es256() {
     assert_eq!(signature.len(), 64);
     assert_eq!(signer.max_signature_size(), 64);
 
-    let pub_key = include_bytes!("../../tests/fixtures/raw_signature/es256.pub_key");
+    let pub_key = include_bytes!("../../examples/fixtures/es256.pub_key");
 
     let validator = validator_for_signing_alg(SigningAlg::Es256).unwrap();
     validator.validate(&signature, data, pub_key).unwrap();
@@ -248,7 +248,7 @@ fn signer_algorithm_key_conformance() {
     let keys: &[(&[SigningAlg], &[u8])] = &[
         (
             &[SigningAlg::Es256, SigningAlg::Esp256],
-            include_bytes!("../../tests/fixtures/raw_signature/es256.priv"),
+            include_bytes!("../../examples/fixtures/es256.priv"),
         ),
         (
             &[SigningAlg::Es384, SigningAlg::Esp384],
@@ -304,7 +304,7 @@ fn openssl_private_key_format_extensions() {
     use openssl::{ec::EcKey, pkey::PKey};
     use zeroize::Zeroizing;
 
-    let ec = include_bytes!("../../tests/fixtures/raw_signature/es256.priv");
+    let ec = include_bytes!("../../examples/fixtures/es256.priv");
     let rsa = include_bytes!("../../tests/fixtures/raw_signature/ps256.priv");
 
     let (sec1, pkcs1) = {
@@ -345,8 +345,8 @@ fn openssl_private_key_format_extensions() {
 const ECDSA_CASES: [(SigningAlg, &[u8], &[u8], usize); 3] = [
     (
         SigningAlg::Es256,
-        include_bytes!("../../tests/fixtures/raw_signature/es256.priv"),
-        include_bytes!("../../tests/fixtures/raw_signature/es256.pub_key"),
+        include_bytes!("../../examples/fixtures/es256.priv"),
+        include_bytes!("../../examples/fixtures/es256.pub_key"),
         64,
     ),
     (

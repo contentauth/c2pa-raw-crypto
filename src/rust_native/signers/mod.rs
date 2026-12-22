@@ -63,7 +63,7 @@ mod tests {
     #[test]
     // #[cfg_attr(all(target_arch = "wasm32", not(target_os = "wasi")), wasm_bindgen_test)]
     fn es256() {
-        let private_key = include_bytes!("../../../tests/fixtures/raw_signature/es256.priv");
+        let private_key = include_bytes!("../../../examples/fixtures/es256.priv");
 
         let signer =
             rust_native::signers::signer_from_private_key(private_key, SigningAlg::Es256)
@@ -75,7 +75,7 @@ mod tests {
         println!("signature len = {}", signature.len());
         assert!(signature.len() <= signer.max_signature_size());
 
-        let pub_key = include_bytes!("../../../tests/fixtures/raw_signature/es256.pub_key");
+        let pub_key = include_bytes!("../../../examples/fixtures/es256.pub_key");
 
         let validator = rust_native::validators::validator_for_signing_alg(SigningAlg::Es256).unwrap();
         validator.validate(&signature, data, pub_key).unwrap();

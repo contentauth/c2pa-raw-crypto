@@ -34,8 +34,8 @@ mod tests {
     #[test]
     fn public_api_round_trip() {
         super::sign_then_validate(
-            include_bytes!("../tests/fixtures/raw_signature/es256.priv"),
-            include_bytes!("../tests/fixtures/raw_signature/es256.pub_key"),
+            include_bytes!("fixtures/es256.priv"),
+            include_bytes!("fixtures/es256.pub_key"),
         )
         .unwrap();
     }

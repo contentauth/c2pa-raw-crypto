@@ -87,7 +87,7 @@ mod tests {
         // guard rejects it.
         let sig = include_bytes!("../../../tests/fixtures/raw_signature/ed25519.raw_sig");
 
-        let ec_pub_key = include_bytes!("../../../tests/fixtures/raw_signature/es256.pub_key");
+        let ec_pub_key = include_bytes!("../../../examples/fixtures/es256.pub_key");
         assert_eq!(
             Ed25519Validator {}
                 .validate(sig, SAMPLE_DATA, ec_pub_key)

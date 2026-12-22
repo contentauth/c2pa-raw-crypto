@@ -187,8 +187,7 @@ mod tests {
         // A PEM whose line breaks have been escaped as the two-character
         // sequence `\n` (as happens when a key is round-tripped through JSON) is
         // repaired by `fix_json_pem` before parsing.
-        let pem = std::str::from_utf8(include_bytes!("../tests/fixtures/raw_signature/es256.priv"))
-            .unwrap();
+        let pem = std::str::from_utf8(include_bytes!("../examples/fixtures/es256.priv")).unwrap();
 
         let escaped = pem.replace('\n', "\\n");
         let signer = signer_from_private_key(escaped.as_bytes(), SigningAlg::Es256).unwrap();
