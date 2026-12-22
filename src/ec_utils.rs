@@ -186,6 +186,8 @@ pub fn der_to_p1363(data: &[u8], sig_len: usize) -> Result<Vec<u8>, RawSignerErr
 
 /// Returns the [`EcdsaCurve`] for a DER-encoded SubjectPublicKeyInfo
 /// or `None` if the key is not on a supported curve.
+///
+/// This identifies algorithm/curve metadata; it does not validate the point.
 pub fn ec_curve_from_public_key_der(public_key: &[u8]) -> Option<EcdsaCurve> {
     let spki = SubjectPublicKeyInfoRef::try_from(public_key).ok()?;
 
@@ -214,6 +216,8 @@ pub fn ec_curve_from_public_key_der(public_key: &[u8]) -> Option<EcdsaCurve> {
 
 /// Returns the [`EcdsaCurve`] for a DER-encoded PKCS#8 private key
 /// or `None` if the key is not on a supported curve.
+///
+/// This identifies algorithm/curve metadata; it does not validate key material.
 pub fn ec_curve_from_private_key_der(private_key: &[u8]) -> Option<EcdsaCurve> {
     use pkcs8::der::Decode;
     let ec_key = PrivateKeyInfo::from_der(private_key).ok()?;

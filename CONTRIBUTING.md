@@ -135,6 +135,37 @@ create it from that tag, not from current `main`, and cherry-pick only the
 intended fixes. Creating or publishing a maintenance release is a separate
 operation; this policy does not create a branch, move a tag, or publish a crate.
 
+#### 1.0 release gate
+
+The release work is not complete merely because local checks pass. Before
+tagging 1.0, complete and record the following on the release issue:
+
+- Publish the contract corrections in a 0.x release first, recording its
+  version and commit. Publication requires a separate authorized release step.
+- Update `c2pa-rs` to that published version and record the downstream PR or
+  commit and successful relevant CI/integration results. An explicitly agreed
+  equivalent downstream release rehearsal may substitute; a local unit test
+  is not evidence of adoption.
+- Record commands, toolchains, platforms, and results for default, no-backend,
+  native-only, OpenSSL-only, and combined test/lint configurations, doctests,
+  the executable public example, dependency policy, packaging, and the
+  feature-specific API snapshot comparisons.
+- Confirm supported-platform CI, including MSRV 1.96.0, browser Wasm/WASI
+  without OpenSSL, and the documented device build-only targets. Local macOS
+  results do not prove other platform support.
+- Review the final API snapshots and contract documentation against the
+  release commit and establish that commit as the initial stable baseline.
+  Resolve the milestone issues' remaining evidence requirements explicitly;
+  do not infer completion from an implementation commit.
+
+Pre-1.0 downstream migration includes stricter ES curve/DER input checks and
+the validator factories' stronger `Send + Sync` return types. Code explicitly
+spelling the old factory function-pointer or container types may need updates.
+The traits remain externally implementable, existing algorithm text formats
+remain unchanged, and the public OpenSSL mutex remains available under the
+existing feature. Any future removal of that supported mutex requires a proper
+breaking release (for example 2.0), not an unstable-feature exception.
+
 We encourage you to raise an issue in GitHub before starting work on a major addition to the crate.
 This will give us an opportunity to discuss API design and avoid duplicate efforts.
 
