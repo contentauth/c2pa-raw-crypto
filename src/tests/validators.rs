@@ -95,8 +95,8 @@ fn backend_signing_and_validation_conformance() {
     let cases: &[(&[SigningAlg], &[u8], &[u8])] = &[
         (
             &[SigningAlg::Es256, SigningAlg::Esp256],
-            include_bytes!("../../tests/fixtures/raw_signature/es256.priv"),
-            include_bytes!("../../tests/fixtures/raw_signature/es256.pub_key"),
+            include_bytes!("../../examples/fixtures/es256.priv"),
+            include_bytes!("../../examples/fixtures/es256.pub_key"),
         ),
         (
             &[SigningAlg::Es384, SigningAlg::Esp384],
@@ -211,7 +211,7 @@ fn check_validator(
 )]
 fn es256() {
     let signature = include_bytes!("../../tests/fixtures/raw_signature/es256.raw_sig");
-    let pub_key = include_bytes!("../../tests/fixtures/raw_signature/es256.pub_key");
+    let pub_key = include_bytes!("../../examples/fixtures/es256.pub_key");
 
     let Some(validator) = check_validator(validator_for_signing_alg(SigningAlg::Es256)) else {
         return;
@@ -229,7 +229,7 @@ fn es256_bad_signature() {
     assert_ne!(signature[10], 10);
     signature[10] = 10;
 
-    let pub_key = include_bytes!("../../tests/fixtures/raw_signature/es256.pub_key");
+    let pub_key = include_bytes!("../../examples/fixtures/es256.pub_key");
     let Some(validator) = check_validator(validator_for_signing_alg(SigningAlg::Es256)) else {
         return;
     };
@@ -249,7 +249,7 @@ fn es256_bad_signature() {
 )]
 fn es256_bad_data() {
     let signature = include_bytes!("../../tests/fixtures/raw_signature/es256.raw_sig");
-    let pub_key = include_bytes!("../../tests/fixtures/raw_signature/es256.pub_key");
+    let pub_key = include_bytes!("../../examples/fixtures/es256.pub_key");
 
     let mut data = SAMPLE_DATA.to_vec();
     data[10] = 0;

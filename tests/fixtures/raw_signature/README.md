@@ -9,4 +9,9 @@ The certificates are organized by supported C2PA signing algorithm. For each sup
 * {alg}.pub_key - raw signature public key extracted from the certificate
 * {alg}.raw_sig - raw signature value over the exact binary string "some sample content to sign"
 
+The shared `es256.priv` and `es256.pub_key` fixtures live in
+[`examples/fixtures`](../../../examples/fixtures) so the sign/validate example
+test also runs from the packaged crate. Unit tests use that same pair; the
+ES256 certificate and raw signature remain here.
+
 The `legacy` folder contains additional sample files for raw signature algorithms that are supported but only for RFC 3161 time stamp services.

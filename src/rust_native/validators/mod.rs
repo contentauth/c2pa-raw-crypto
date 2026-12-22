@@ -159,7 +159,7 @@ mod tests {
     )]
     fn es256() {
         let signature = include_bytes!("../../../tests/fixtures/raw_signature/es256.raw_sig");
-        let pub_key = include_bytes!("../../../tests/fixtures/raw_signature/es256.pub_key");
+        let pub_key = include_bytes!("../../../examples/fixtures/es256.pub_key");
 
         let validator =
             rust_native::validators::validator_for_signing_alg(SigningAlg::Es256).unwrap();
@@ -178,7 +178,7 @@ mod tests {
         assert_ne!(signature[10], 10);
         signature[10] = 10;
 
-        let pub_key = include_bytes!("../../../tests/fixtures/raw_signature/es256.pub_key");
+        let pub_key = include_bytes!("../../../examples/fixtures/es256.pub_key");
 
         let validator =
             rust_native::validators::validator_for_signing_alg(SigningAlg::Es256).unwrap();
@@ -198,7 +198,7 @@ mod tests {
     )]
     fn es256_bad_data() {
         let signature = include_bytes!("../../../tests/fixtures/raw_signature/es256.raw_sig");
-        let pub_key = include_bytes!("../../../tests/fixtures/raw_signature/es256.pub_key");
+        let pub_key = include_bytes!("../../../examples/fixtures/es256.pub_key");
 
         let mut data = SAMPLE_DATA.to_vec();
         data[10] = 0;

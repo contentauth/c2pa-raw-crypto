@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn ec_curve_from_public_key_der_recognizes_supported_curves() {
-        let p256 = include_bytes!("../tests/fixtures/raw_signature/es256.pub_key");
+        let p256 = include_bytes!("../examples/fixtures/es256.pub_key");
         let p384 = include_bytes!("../tests/fixtures/raw_signature/es384.pub_key");
         let p521 = include_bytes!("../tests/fixtures/raw_signature/es512.pub_key");
 
@@ -465,7 +465,7 @@ mod tests {
     fn ec_curve_from_private_key_der_recognizes_supported_curves() {
         for (pem, expect_256) in [
             (
-                include_bytes!("../tests/fixtures/raw_signature/es256.priv").as_slice(),
+                include_bytes!("../examples/fixtures/es256.priv").as_slice(),
                 EcdsaCurve::P256,
             ),
             (
@@ -491,7 +491,7 @@ mod tests {
 
     #[test]
     fn ec_curve_from_private_key_der_requires_ec_algorithm() {
-        let pem = include_str!("../tests/fixtures/raw_signature/es256.priv");
+        let pem = include_str!("../examples/fixtures/es256.priv");
         let (_, document) = pkcs8::der::SecretDocument::from_pem(pem).unwrap();
         let mut der = document.as_bytes().to_vec();
         let oid = EC_PUBLICKEY_OID.as_bytes();

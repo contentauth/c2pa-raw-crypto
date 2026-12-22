@@ -19,8 +19,8 @@ use crate::{SigningAlg, signer_from_private_key, validator_for_signing_alg};
 const CASES: [(SigningAlg, &[u8], &[u8], usize); 3] = [
     (
         SigningAlg::Esp256,
-        include_bytes!("../../tests/fixtures/raw_signature/es256.priv"),
-        include_bytes!("../../tests/fixtures/raw_signature/es256.pub_key"),
+        include_bytes!("../../examples/fixtures/es256.priv"),
+        include_bytes!("../../examples/fixtures/es256.pub_key"),
         64,
     ),
     (

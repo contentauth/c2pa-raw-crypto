@@ -41,8 +41,9 @@ cargo run --example sign_then_validate -- private-key.pem public-key.der
 cargo run --no-default-features --features openssl --example sign_then_validate -- private-key.pem public-key.der
 ```
 
-Example tests exercise a real sign/validate round trip with repository fixtures;
-the documentation example is compile-checked without requiring local keys.
+Example tests exercise a real sign/validate round trip with the shared keys in
+`examples/fixtures`, which are included in the packaged crate. The documentation
+example is compile-checked without requiring local keys.
 Do not use the test-fixture keys for real content.
 
 ## Cryptography backend / Crate features
