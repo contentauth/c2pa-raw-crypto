@@ -83,43 +83,46 @@ impl RawSignatureValidator for EcdsaValidator {
             return Err(RawSignatureValidationError::InvalidPublicKey);
         }
 
-        let adjusted_sig = if sig.len() == curve.p1363_sig_len() {
-            sig.to_vec()
-        } else {
-            der_to_p1363(sig, curve.p1363_sig_len())
-                .map_err(|_| RawSignatureValidationError::InvalidSignature)?
+        let sig_len = curve.p1363_sig_len();
+        let decode_signature = || {
+            if sig.len() == sig_len {
+                Ok(sig.to_vec())
+            } else {
+                der_to_p1363(sig, sig_len)
+                    .map_err(|_| RawSignatureValidationError::InvalidSignature)
+            }
         };
 
         let result = match curve {
             EcdsaCurve::P256 => {
                 use p256::pkcs8::DecodePublicKey;
-                let signature = EcdsaSignature::from_slice(&adjusted_sig)
-                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
-
                 let vk = P256VerifyingKey::from_public_key_der(public_key)
                     .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
+
+                let signature = EcdsaSignature::from_slice(&decode_signature()?)
+                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
 
                 vk.verify_prehash(&digest, &signature)
             }
 
             EcdsaCurve::P384 => {
                 use p384::pkcs8::DecodePublicKey;
-                let signature = EcdsaSignature::from_slice(&adjusted_sig)
-                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
-
                 let vk = P384VerifyingKey::from_public_key_der(public_key)
                     .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
+
+                let signature = EcdsaSignature::from_slice(&decode_signature()?)
+                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
 
                 vk.verify_prehash(&digest, &signature)
             }
 
             EcdsaCurve::P521 => {
                 use p521::pkcs8::DecodePublicKey;
-                let signature = EcdsaSignature::from_slice(&adjusted_sig)
-                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
-
                 let vk = P521VerifyingKey::from_public_key_der(public_key)
                     .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
+
+                let signature = EcdsaSignature::from_slice(&decode_signature()?)
+                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
 
                 vk.verify_prehash(&digest, &signature)
             }

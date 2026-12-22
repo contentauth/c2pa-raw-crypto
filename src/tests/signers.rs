@@ -489,6 +489,16 @@ fn ecdsa_formats_and_errors() {
             );
         }
 
+        let spki = spki::SubjectPublicKeyInfoRef::try_from(public_key).unwrap();
+        let point_start = public_key.len() - spki.subject_public_key.raw_bytes().len();
+        let mut invalid_point = public_key.to_vec();
+        invalid_point[point_start] = 0;
+
+        assert_eq!(
+            validator.validate(&[], b"message", &invalid_point),
+            Err(RawSignatureValidationError::InvalidPublicKey)
+        );
+
         for (other_alg, other_private_key, other_public_key, _) in ECDSA_CASES {
             if other_alg != alg {
                 assert!(matches!(
