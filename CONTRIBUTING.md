@@ -44,6 +44,39 @@ When updating an action, retain a full commit SHA in `uses` and a comment naming
 the corresponding version or branch; Dependabot maintains these references.
 Pinned Rust toolchain actions must specify the toolchain explicitly.
 
+#### Public API compatibility
+
+The reviewed public API snapshots in `.github/public-api/` cover default,
+no-backend, native-only, OpenSSL-only, and combined features. Native-only and
+no-backend intentionally share the same `core.txt` API. CI compares every
+configuration independently and runs warnings-denied Clippy plus the
+downstream-style contract and example tests for each configuration. Wasm keeps
+its existing native/no-backend checks; OpenSSL and all-features are unsupported
+there.
+
+Snapshots use `cargo-public-api` 0.52.0 and `nightly-2026-07-12` rustdoc JSON.
+Only blanket implementations are omitted: exported types, fields, functions,
+trait implementations, derived traits, and auto traits remain reviewed.
+To regenerate after an intentional API change:
+
+```sh
+cargo +stable install cargo-public-api --version 0.52.0 --locked
+cargo +nightly-2026-07-12 public-api --no-default-features --color never --omit blanket-impls > .github/public-api/core.txt
+cargo +nightly-2026-07-12 public-api --color never --omit blanket-impls > .github/public-api/default.txt
+cargo +nightly-2026-07-12 public-api --no-default-features --features openssl --color never --omit blanket-impls > .github/public-api/openssl.txt
+cargo +nightly-2026-07-12 public-api --all-features --color never --omit blanket-impls > .github/public-api/combined.txt
+```
+
+Review the diff rather than blindly accepting regenerated snapshots.
+Check native-only against `core.txt` as CI does. Toolchain/tool updates must
+be reviewed separately from functional API changes. These snapshots are the
+pre-1.0 contract candidate; review and freeze them at the actual 1.0 release
+commit as the initial stable baseline. A snapshot update does not itself
+authorize a breaking change: after 1.0, removals or incompatible signature,
+field, trait-bound, or encoding changes require a major release and migration
+notes. Additive changes require compatibility review too; behavioral contracts
+remain covered by tests and documentation rather than this structural gate.
+
 Before opening a pull request, run
 `cargo deny --all-features check bans licenses sources` to check dependency policy.
 Duplicate-version exceptions in `deny.toml` are bounded to specific dependency
