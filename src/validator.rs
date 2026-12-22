@@ -24,6 +24,14 @@ use crate::{Oid, SigningAlg};
 pub trait RawSignatureValidator {
     /// Returns `Ok(())` if the signature `sig` is valid for the raw content
     /// `data` and the public key `public_key`.
+    ///
+    /// Built-in ECDSA validators require the algorithm's matching NIST curve:
+    /// P-256 for ES256/ESP256, P-384 for ES384/ESP384, and P-521 for
+    /// ES512/ESP512. Signatures of exactly 64, 96, or 132 bytes
+    /// respectively are interpreted as fixed-width IEEE P1363, even if they
+    /// begin with a DER SEQUENCE tag. Other lengths must be canonical DER
+    /// with exactly two non-negative INTEGERs and no trailing data. Invalid
+    /// DER is never retried as P1363.
     fn validate(
         &self,
         sig: &[u8],

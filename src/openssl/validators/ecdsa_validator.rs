@@ -11,12 +11,22 @@
 // specific language governing permissions and limitations under
 // each license.
 
+use std::cmp::Ordering;
+
 use openssl::{
-    bn::BigNum, ec::EcKey, ecdsa::EcdsaSig, hash::MessageDigest, nid::Nid, pkey::PKey,
+    bn::{BigNum, BigNumContext},
+    ec::EcKey,
+    ecdsa::EcdsaSig,
+    hash::MessageDigest,
+    nid::Nid,
+    pkey::PKey,
     sign::Verifier,
 };
 
-use crate::{RawSignatureValidationError, RawSignatureValidator, openssl::OpenSslMutex};
+use crate::{
+    RawSignatureValidationError, RawSignatureValidator, ec_utils::der_to_p1363,
+    openssl::OpenSslMutex,
+};
 
 /// Validates raw signatures with one of the ECDSA signature algorithms.
 pub(crate) enum EcdsaValidator {
@@ -48,53 +58,50 @@ impl RawSignatureValidator for EcdsaValidator {
     ) -> Result<(), RawSignatureValidationError> {
         let _openssl = OpenSslMutex::acquire()?;
 
-        let public_key = EcKey::public_key_from_der(public_key)?;
+        let public_key = EcKey::public_key_from_der(public_key)
+            .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
 
         let required_curve = match self {
-            Self::Esp256 => Some(Nid::X9_62_PRIME256V1),
-            Self::Esp384 => Some(Nid::SECP384R1),
-            Self::Esp512 => Some(Nid::SECP521R1),
-            _ => None,
+            Self::Es256 | Self::Esp256 => Nid::X9_62_PRIME256V1,
+            Self::Es384 | Self::Esp384 => Nid::SECP384R1,
+            Self::Es512 | Self::Esp512 => Nid::SECP521R1,
         };
 
-        if required_curve.is_some() && public_key.group().curve_name() != required_curve {
+        if public_key.group().curve_name() != Some(required_curve) {
             return Err(RawSignatureValidationError::InvalidPublicKey);
         }
 
+        let sig_len = match self {
+            Self::Es256 | Self::Esp256 => 64,
+            Self::Es384 | Self::Esp384 => 96,
+            Self::Es512 | Self::Esp512 => 132,
+        };
+
+        let signature = if sig.len() == sig_len {
+            sig.to_vec()
+        } else {
+            der_to_p1363(sig, sig_len).map_err(|_| RawSignatureValidationError::InvalidSignature)?
+        };
+
+        let r = BigNum::from_slice(&signature[..sig_len / 2])?;
+        let s = BigNum::from_slice(&signature[sig_len / 2..])?;
+        let mut order = BigNum::new()?;
+        let mut context = BigNumContext::new()?;
+        public_key.group().order(&mut order, &mut context)?;
+
+        for component in [&r, &s] {
+            if component.num_bits() == 0 || component.ucmp(&order) != Ordering::Less {
+                return Err(RawSignatureValidationError::InvalidSignature);
+            }
+        }
+
+        let sig_der = EcdsaSig::from_private_components(r, s)?.to_der()?;
         let key = PKey::from_ec_key(public_key)?;
 
         let mut verifier = match self {
             Self::Es256 | Self::Esp256 => Verifier::new(MessageDigest::sha256(), &key)?,
             Self::Es384 | Self::Esp384 => Verifier::new(MessageDigest::sha384(), &key)?,
             Self::Es512 | Self::Esp512 => Verifier::new(MessageDigest::sha512(), &key)?,
-        };
-
-        // We may need to convert a P1363 signature to a DER signature if the signature
-        // matches one of the expected P1363 signature sizes.
-        let is_p1363 = match self {
-            Self::Es256 | Self::Esp256 => sig.len() == 64,
-            Self::Es384 | Self::Esp384 => sig.len() == 96,
-            Self::Es512 | Self::Esp512 => sig.len() == 132,
-        };
-
-        let sig_der = if is_p1363 {
-            // Convert P1363 signature to DER signature.
-            let sig_len = sig.len() / 2;
-
-            let r = BigNum::from_slice(&sig[0..sig_len])?;
-            let s = BigNum::from_slice(&sig[sig_len..])?;
-            EcdsaSig::from_private_components(r, s)?.to_der()?
-        } else {
-            if matches!(self, Self::Esp256 | Self::Esp384 | Self::Esp512) {
-                let parsed = EcdsaSig::from_der(sig)
-                    .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
-
-                if parsed.to_der()? != sig {
-                    return Err(RawSignatureValidationError::InvalidSignature);
-                }
-            }
-
-            sig.to_vec()
         };
 
         verifier.update(data)?;
@@ -116,18 +123,13 @@ mod tests {
     const SAMPLE_DATA: &[u8] = b"some sample content to sign";
 
     #[test]
-    fn unparseable_public_key_is_crypto_error() {
-        // OpenSSL reports a key it cannot parse as an error-stack failure, which
-        // maps to `CryptoLibraryError`.
+    fn unparseable_public_key_is_invalid_public_key() {
         let sig = include_bytes!("../../../tests/fixtures/raw_signature/es256.raw_sig");
 
         let err = EcdsaValidator::Es256
             .validate(sig, SAMPLE_DATA, &[0x00, 0x01, 0x02])
             .unwrap_err();
 
-        assert!(matches!(
-            err,
-            RawSignatureValidationError::CryptoLibraryError(_)
-        ));
+        assert!(matches!(err, RawSignatureValidationError::InvalidPublicKey));
     }
 }

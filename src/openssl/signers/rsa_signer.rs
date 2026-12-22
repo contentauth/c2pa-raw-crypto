@@ -45,7 +45,8 @@ impl RsaSigner {
         let _openssl = OpenSslMutex::acquire()?;
 
         // Rebuild RSA keys to eliminate incompatible values.
-        let private_key = Rsa::private_key_from_pem(private_key)?;
+        let private_key = Rsa::private_key_from_pem(private_key)
+            .map_err(|err| RawSignerError::InvalidSigningCredentials(err.to_string()))?;
 
         let n = private_key.n().to_owned()?;
         let e = private_key.e().to_owned()?;
@@ -160,6 +161,6 @@ mod tests {
             panic!("expected error");
         };
 
-        assert!(matches!(err, RawSignerError::CryptoLibraryError(_)));
+        assert!(matches!(err, RawSignerError::InvalidSigningCredentials(_)));
     }
 }

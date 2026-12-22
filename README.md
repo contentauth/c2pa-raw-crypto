@@ -56,7 +56,21 @@ primitives. Both signing and verification require exactly P-256/SHA-256,
 P-384/SHA-384, or P-521/SHA-512 respectively
 ([RFC 9864](https://www.rfc-editor.org/rfc/rfc9864.html)).
 Signing produces fixed-width P1363 signatures; verification accepts P1363
-or strictly decoded DER. Legacy ES/PS/Ed25519 behavior is unchanged.
+or strictly decoded DER.
+
+ES algorithms also require the matching NIST curve: ES256/P-256,
+ES384/P-384, and ES512/P-521. All built-in signer constructors reject a
+wrong key family or curve with `RawSignerError::InvalidSigningCredentials`.
+ECDSA verification treats signatures of the algorithm's exact P1363 length
+as P1363, regardless of their first byte. Other lengths must be canonical DER:
+exactly two minimally encoded non-negative INTEGERs, canonical lengths, and
+no trailing data inside or outside the sequence. Oversized components are
+rejected rather than truncated; only legitimate DER sign padding is removed.
+Both backends reject zero or out-of-range signature scalars.
+
+These are intentional pre-1.0 input-contract corrections: callers relying on
+cross-curve ES verification or permissive DER parsing must migrate to the
+matching algorithm and canonical signatures.
 
 ESP is available through either existing backend without a new feature flag.
 When both backends are enabled, Rust-native still takes precedence.

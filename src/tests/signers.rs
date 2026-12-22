@@ -224,7 +224,81 @@ fn ps512() {
     validator.validate(&signature, data, pub_key).unwrap();
 }
 
-#[cfg(feature = "rust_native_crypto")]
+#[test]
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
+#[cfg_attr(
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    wasm_bindgen_test
+)]
+fn signer_algorithm_key_conformance() {
+    type Factory =
+        fn(&[u8], SigningAlg) -> Result<Box<dyn RawSigner + Send + Sync>, RawSignerError>;
+
+    let factories: &[(&str, Factory)] = &[
+        ("selected", signer_from_private_key),
+        #[cfg(feature = "rust_native_crypto")]
+        (
+            "native",
+            crate::rust_native::signers::signer_from_private_key,
+        ),
+        #[cfg(all(feature = "openssl", not(target_arch = "wasm32")))]
+        ("openssl", crate::openssl::signers::signer_from_private_key),
+    ];
+
+    let keys: &[(&[SigningAlg], &[u8])] = &[
+        (
+            &[SigningAlg::Es256, SigningAlg::Esp256],
+            include_bytes!("../../tests/fixtures/raw_signature/es256.priv"),
+        ),
+        (
+            &[SigningAlg::Es384, SigningAlg::Esp384],
+            include_bytes!("../../tests/fixtures/raw_signature/es384.priv"),
+        ),
+        (
+            &[SigningAlg::Es512, SigningAlg::Esp512],
+            include_bytes!("../../tests/fixtures/raw_signature/es512.priv"),
+        ),
+        (
+            &[SigningAlg::Ed25519],
+            include_bytes!("../../tests/fixtures/raw_signature/ed25519.priv"),
+        ),
+        (
+            &[SigningAlg::Ps256, SigningAlg::Ps384, SigningAlg::Ps512],
+            include_bytes!("../../tests/fixtures/raw_signature/ps256.priv"),
+        ),
+    ];
+
+    for (backend, factory) in factories {
+        for (compatible, key) in keys {
+            for alg in keys.iter().flat_map(|(algorithms, _)| *algorithms) {
+                if compatible.contains(alg) {
+                    let signer = factory(key, *alg).unwrap();
+                    assert_eq!(signer.alg(), *alg);
+                    assert!(
+                        signer.sign(b"key binding").unwrap().len() <= signer.max_signature_size()
+                    );
+                } else {
+                    assert!(
+                        matches!(
+                            factory(key, *alg),
+                            Err(RawSignerError::InvalidSigningCredentials(_))
+                        ),
+                        "{backend}: {alg} accepted incompatible credentials"
+                    );
+                }
+            }
+
+            for alg in *compatible {
+                assert!(matches!(
+                    factory(b"not a private key", *alg),
+                    Err(RawSignerError::InvalidSigningCredentials(_))
+                ));
+            }
+        }
+    }
+}
+
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
 const ECDSA_CASES: [(SigningAlg, &[u8], &[u8], usize); 3] = [
     (
         SigningAlg::Es256,
@@ -246,26 +320,32 @@ const ECDSA_CASES: [(SigningAlg, &[u8], &[u8], usize); 3] = [
     ),
 ];
 
-#[cfg(feature = "rust_native_crypto")]
-fn ecdsa_der(alg: SigningAlg, signature: &[u8]) -> Vec<u8> {
-    match alg {
-        SigningAlg::Es256 => p256::ecdsa::Signature::from_slice(signature)
-            .unwrap()
-            .to_der()
-            .as_bytes()
-            .to_vec(),
-        SigningAlg::Es384 => p384::ecdsa::Signature::from_slice(signature)
-            .unwrap()
-            .to_der()
-            .as_bytes()
-            .to_vec(),
-        SigningAlg::Es512 => p521::ecdsa::Signature::from_slice(signature)
-            .unwrap()
-            .to_der()
-            .as_bytes()
-            .to_vec(),
-        _ => unreachable!(),
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
+fn ecdsa_der_components(r: &[u8], s: &[u8]) -> Vec<u8> {
+    use pkcs8::der::{
+        Encode, Tag,
+        asn1::{AnyRef, UintRef},
+    };
+
+    fn encode(value: &impl Encode) -> Vec<u8> {
+        let len = usize::try_from(value.encoded_len().unwrap()).unwrap();
+        let mut der = vec![0; len];
+        value.encode_to_slice(&mut der).unwrap();
+        der
     }
+
+    let body = [
+        encode(&UintRef::new(r).unwrap()),
+        encode(&UintRef::new(s).unwrap()),
+    ]
+    .concat();
+    encode(&AnyRef::new(Tag::Sequence, &body).unwrap())
+}
+
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
+fn ecdsa_der(signature: &[u8]) -> Vec<u8> {
+    let width = signature.len() / 2;
+    ecdsa_der_components(&signature[..width], &signature[width..])
 }
 
 #[cfg(feature = "rust_native_crypto")]
@@ -288,7 +368,7 @@ fn ecdsa_opposite_s(alg: SigningAlg, signature: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-#[cfg(feature = "rust_native_crypto")]
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
 #[cfg_attr(
     all(target_arch = "wasm32", not(target_os = "wasi")),
     wasm_bindgen_test
@@ -305,16 +385,21 @@ fn ecdsa_formats_and_errors() {
             assert_eq!(signer.max_signature_size(), size);
             validator.validate(&signature, data, public_key).unwrap();
 
-            let der = ecdsa_der(alg, &signature);
+            let der = ecdsa_der(&signature);
             assert_eq!(der_to_p1363(&der, size).unwrap(), signature);
             validator.validate(&der, data, public_key).unwrap();
-            // C2PA NIST signatures accept both low-S and high-S encodings.
-            let opposite_s = ecdsa_opposite_s(alg, &signature);
-            assert_ne!(opposite_s, signature);
-            validator.validate(&opposite_s, data, public_key).unwrap();
-            validator
-                .validate(&ecdsa_der(alg, &opposite_s), data, public_key)
-                .unwrap();
+
+            #[cfg(feature = "rust_native_crypto")]
+            {
+                // C2PA NIST signatures accept both low-S and high-S encodings.
+                let opposite_s = ecdsa_opposite_s(alg, &signature);
+                assert_ne!(opposite_s, signature);
+                validator.validate(&opposite_s, data, public_key).unwrap();
+                validator
+                    .validate(&ecdsa_der(&opposite_s), data, public_key)
+                    .unwrap();
+            }
+
             assert_eq!(
                 validator.validate(&der, b"wrong message", public_key),
                 Err(RawSignatureValidationError::SignatureMismatch)
@@ -322,11 +407,24 @@ fn ecdsa_formats_and_errors() {
 
             let mut oversized = signature.clone();
             oversized.push(0);
+
+            let mut trailing_der = der.clone();
+            trailing_der.push(0);
+
+            let oversized_r = [vec![1], signature[..size / 2].to_vec()].concat();
+            let oversized_der = ecdsa_der_components(&oversized_r, &signature[size / 2..]);
+
             for malformed in [
                 &signature[..size - 1],
                 oversized.as_slice(),
                 vec![0; size].as_slice(),
+                trailing_der.as_slice(),
+                oversized_der.as_slice(),
                 &[0x30, 0x03, 0x02, 0x01, 0x01],
+                &[0x30, 7, 2, 1, 1, 2, 1, 1, 0],
+                &[0x30, 0x81, 6, 2, 1, 1, 2, 1, 1],
+                &[0x30, 6, 2, 1, 0x80, 2, 1, 1],
+                &[0x30, 7, 2, 2, 0, 1, 2, 1, 1],
             ] {
                 assert_eq!(
                     validator.validate(malformed, data, public_key),
@@ -339,12 +437,25 @@ fn ecdsa_formats_and_errors() {
             );
         }
 
-        for (other_alg, other_private_key, _, _) in ECDSA_CASES {
+        if size != 132 {
+            let mut raw = vec![1; size];
+            raw[0] = 0x30;
+            assert_eq!(
+                validator.validate(&raw, b"message", public_key),
+                Err(RawSignatureValidationError::SignatureMismatch)
+            );
+        }
+
+        for (other_alg, other_private_key, other_public_key, _) in ECDSA_CASES {
             if other_alg != alg {
                 assert!(matches!(
                     signer_from_private_key(other_private_key, alg),
                     Err(RawSignerError::InvalidSigningCredentials(_))
                 ));
+                assert_eq!(
+                    validator.validate(&[], b"message", other_public_key),
+                    Err(RawSignatureValidationError::InvalidPublicKey)
+                );
             }
         }
     }
@@ -370,7 +481,7 @@ fn ecdsa_cross_backend_and_native_precedence() {
         for signer in [&native_signer, &openssl_signer] {
             let signature = signer.sign(data).unwrap();
             assert_eq!(signature.len(), size);
-            let der = ecdsa_der(alg, &signature);
+            let der = ecdsa_der(&signature);
             for validator in [&native_validator, &openssl_validator] {
                 validator.validate(&signature, data, public_key).unwrap();
                 validator.validate(&der, data, public_key).unwrap();

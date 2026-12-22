@@ -68,18 +68,18 @@ impl EcdsaSigner {
         };
 
         let _openssl = OpenSslMutex::acquire()?;
-        let private_key = EcKey::private_key_from_pem(private_key)?;
+        let private_key = EcKey::private_key_from_pem(private_key)
+            .map_err(|err| RawSignerError::InvalidSigningCredentials(err.to_string()))?;
 
         let required_curve = match alg {
-            EcdsaSigningAlg::Esp256 => Some(Nid::X9_62_PRIME256V1),
-            EcdsaSigningAlg::Esp384 => Some(Nid::SECP384R1),
-            EcdsaSigningAlg::Esp512 => Some(Nid::SECP521R1),
-            _ => None,
+            EcdsaSigningAlg::Es256 | EcdsaSigningAlg::Esp256 => Nid::X9_62_PRIME256V1,
+            EcdsaSigningAlg::Es384 | EcdsaSigningAlg::Esp384 => Nid::SECP384R1,
+            EcdsaSigningAlg::Es512 | EcdsaSigningAlg::Esp512 => Nid::SECP521R1,
         };
 
-        if required_curve.is_some() && private_key.group().curve_name() != required_curve {
+        if private_key.group().curve_name() != Some(required_curve) {
             return Err(RawSignerError::InvalidSigningCredentials(
-                "ESP algorithm does not match the private key curve".to_string(),
+                "ECDSA algorithm does not match the private key curve".to_string(),
             ));
         }
 
@@ -165,18 +165,11 @@ mod tests {
     }
 
     #[test]
-    fn sign_rejects_unsupported_curve() {
-        // OpenSSL happily loads a secp256k1 key, but `sign` rejects it because
-        // it is not one of the curves this crate supports, exercising the
-        // unsupported-curve error path in `sign`.
+    fn construction_rejects_unsupported_curve() {
         let key = include_bytes!("../../../tests/fixtures/raw_signature/secp256k1.priv");
 
-        let Ok(signer) = EcdsaSigner::from_private_key(key, SigningAlg::Es256) else {
-            panic!("expected the key to load");
-        };
-
-        let Err(err) = signer.sign(b"some sample content to sign") else {
-            panic!("expected a signing error");
+        let Err(err) = EcdsaSigner::from_private_key(key, SigningAlg::Es256) else {
+            panic!("expected invalid signing credentials");
         };
 
         assert!(matches!(err, RawSignerError::InvalidSigningCredentials(_)));
@@ -188,7 +181,6 @@ mod tests {
             panic!("expected error");
         };
 
-        // OpenSSL surfaces a parse failure as a crypto-library error.
-        assert!(matches!(err, RawSignerError::CryptoLibraryError(_)));
+        assert!(matches!(err, RawSignerError::InvalidSigningCredentials(_)));
     }
 }
