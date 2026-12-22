@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-* Feature-specific linting and reviewed public API snapshot checks.
+* Feature-specific linting and contract tests, with API compatibility checked
+  by the existing release process.
 * A runnable sign/validate example, executable example tests, and a
   compile-checked documentation example.
 

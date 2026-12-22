@@ -46,36 +46,47 @@ Pinned Rust toolchain actions must specify the toolchain explicitly.
 
 #### Public API compatibility
 
-The reviewed public API snapshots in `.github/public-api/` cover default,
-no-backend, native-only, OpenSSL-only, and combined features. Native-only and
-no-backend intentionally share the same `core.txt` API. CI compares every
-configuration independently and runs warnings-denied Clippy plus the
-downstream-style contract and example tests for each configuration. Wasm keeps
-its existing native/no-backend checks; OpenSSL and all-features are unsupported
-there.
+API compatibility is checked by the existing release process, not a separate
+snapshot gate. `semver_check = true` in `release-plz.toml` enables
+`cargo-semver-checks` during release PR preparation. The pinned release action
+installs release-plz 0.4.2 and cargo-semver-checks 0.51. It compares against the
+latest published crate downloaded from the configured registry (crates.io by
+default), rather than a manually approved Git snapshot. The first published
+1.0 release becomes the stable baseline for subsequent releases.
 
-Snapshots use `cargo-public-api` 0.52.0 and `nightly-2026-07-12` rustdoc JSON.
-Only blanket implementations are omitted: exported types, fields, functions,
-trait implementations, derived traits, and auto traits remain reviewed.
-To regenerate after an intentional API change:
+Release-plz 0.4.2 invokes the checker without feature flags, using its default
+feature heuristic. For this crate that enables `rust_native_crypto`, `serde`,
+and `openssl` on the native release runner. The combined public API contains
+the no-backend/native-only API, Serde implementations, and OpenSSL helpers and
+error conversions; backend selection changes implementation, not factory
+signatures. When adding conditional public APIs or experimental features,
+verify that this selection still includes all supported exports. If an API is
+available only with a feature disabled, check that configuration explicitly;
+do not assume the combined check covers it.
 
-```sh
-cargo +stable install cargo-public-api --version 0.52.0 --locked
-cargo +nightly-2026-07-12 public-api --no-default-features --color never --omit blanket-impls > .github/public-api/core.txt
-cargo +nightly-2026-07-12 public-api --color never --omit blanket-impls > .github/public-api/default.txt
-cargo +nightly-2026-07-12 public-api --no-default-features --features openssl --color never --omit blanket-impls > .github/public-api/openssl.txt
-cargo +nightly-2026-07-12 public-api --all-features --color never --omit blanket-impls > .github/public-api/combined.txt
-```
+Locally, `cargo semver-checks check-release --release-type minor` uses the same
+feature heuristic and latest published baseline. Use `--default-features` for
+default-only checks, `--only-explicit-features` for no-backend checks,
+`--only-explicit-features --features rust_native_crypto` for native-only checks,
+or `--only-explicit-features --features openssl` for OpenSSL-only checks.
+Use `--all-features` for the combined
+configuration.
 
-Review the diff rather than blindly accepting regenerated snapshots.
-Check native-only against `core.txt` as CI does. Toolchain/tool updates must
-be reviewed separately from functional API changes. These snapshots are the
-pre-1.0 contract candidate; review and freeze them at the actual 1.0 release
-commit as the initial stable baseline. A snapshot update does not itself
-authorize a breaking change: after 1.0, removals or incompatible signature,
-field, trait-bound, or encoding changes require a major release and migration
-notes. Additive changes require compatibility review too; behavioral contracts
-remain covered by tests and documentation rather than this structural gate.
+Release-plz checks with `--release-type minor`, using major-required findings
+to select a breaking version bump and include a report in the release PR.
+This is version planning, not a guarantee that every PR is nonbreaking.
+While pre-1.0, breaking changes increment the minor series. After 1.0,
+removals or incompatible signature, field, trait-bound, or encoding changes
+require a major release and migration notes. Review intentional breaking
+changes and the proposed release version explicitly; do not disable checks
+just to make a release pass.
+
+CI independently runs warnings-denied Clippy and downstream-style contract
+and example tests for default, no-backend, native-only, OpenSSL-only, and
+combined features. Wasm retains its native/no-backend checks and intentional
+OpenSSL rejection. Semver checking is structural and cannot establish
+behavioral compatibility, encoding stability, platform support, or downstream
+adoption: those still require tests, documentation review, and release evidence.
 
 Before opening a pull request, run
 `cargo deny --all-features check bans licenses sources` to check dependency policy.
@@ -149,12 +160,13 @@ tagging 1.0, complete and record the following on the release issue:
 - Record commands, toolchains, platforms, and results for default, no-backend,
   native-only, OpenSSL-only, and combined test/lint configurations, doctests,
   the executable public example, dependency policy, packaging, and the
-  feature-specific API snapshot comparisons.
+  release process's API compatibility report.
 - Confirm supported-platform CI, including MSRV 1.96.0, browser Wasm/WASI
   without OpenSSL, and the documented device build-only targets. Local macOS
   results do not prove other platform support.
-- Review the final API snapshots and contract documentation against the
-  release commit and establish that commit as the initial stable baseline.
+- Review the release process's semver report, proposed version, and contract
+  documentation, and record the actual stable release commit and published
+  version. The published 1.0 crate establishes the initial stable baseline.
   Resolve the milestone issues' remaining evidence requirements explicitly;
   do not infer completion from an implementation commit.
 

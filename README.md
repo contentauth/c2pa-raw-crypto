@@ -275,11 +275,14 @@ that happens to compile.
 
 The pre-1.0 corrections here still require a 0.x release and adoption through
 `c2pa-rs` (or an explicitly recorded equivalent downstream release rehearsal)
-before 1.0 is tagged. The reviewed public API snapshots are a candidate
-baseline, not evidence that 1.0 has shipped. The
-[release checklist](CONTRIBUTING.md#10-release-gate) separates local
-validation from publication, downstream adoption, and final stable-baseline
-approval. No downstream adoption or release is implied by these changes.
+before 1.0 is tagged. The existing release process uses `cargo-semver-checks`
+against the latest published crate to identify structural API changes and
+plan version increments; there is no separate API snapshot approval gate.
+The published 1.0 crate establishes the stable baseline. Behavioral contracts
+and supported feature/platform configurations still require their own tests
+and review. The [release checklist](CONTRIBUTING.md#10-release-gate) separates
+local validation from publication, downstream adoption, and final release
+verification. No downstream adoption or release is implied by these changes.
 
 ### Supported platforms
 
@@ -303,6 +306,9 @@ The crate is also verified on the following platforms. CI runs the full test sui
 * iOS (tested on the `aarch64-apple-ios-sim` simulator; `aarch64-apple-ios` and `x86_64-apple-ios` are build-verified)
 
 * Android (`aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, and `x86_64-linux-android` are build-verified)
+
+Android CI covers no-backend and rust-native-only configurations without
+serde. OpenSSL-enabled Android configurations are not CI-verified.
 
 ## License
 
