@@ -55,6 +55,40 @@ tags are available when calculating versions. It does not cancel an active
 release run, and branch cleanup only removes branches associated with closed
 release PRs that are not used by any open PR.
 
+#### crates.io trusted publishing
+
+The publishing job in `.github/workflows/release.yml` uses crates.io trusted
+publishing. The pinned release-plz action v0.5.147 installs release-plz 0.4.2,
+which handles the OIDC exchange itself. Only that job receives `id-token: write`;
+do not set `CARGO_REGISTRY_TOKEN` or add `crates-io-auth-action`.
+`RELEASE_PLZ_ORG_TOKEN` is still required for GitHub checkout, release PRs,
+tags, and releases; it is separate from registry authentication.
+
+Before enabling this workflow on `main`, a crate owner must add a trusted
+publisher at [the crate's settings](https://crates.io/crates/c2pa_raw_crypto/settings)
+under **Trusted Publishing**, using these exact values:
+
+| Field | Value |
+| --- | --- |
+| Publisher | GitHub |
+| Repository owner | `contentauth` |
+| Repository name | `c2pa-raw-crypto` (hyphens, not underscores) |
+| Workflow filename | `release.yml` (not a path or the workflow display name) |
+| Environment | Leave empty; the job does not use a GitHub environment |
+
+Environments are [optional on crates.io](https://crates.io/docs/trusted-publishing);
+this workflow retains its existing `main` push trigger without adding one.
+The workflow no longer uses `CRATES_IO_ORG_TOKEN`; do not delete the shared
+organization secret as part of this migration.
+
+Run `actionlint .github/workflows/release.yml` for static validation.
+This cannot verify the authenticated OIDC exchange locally: GitHub issues the
+identity token inside an eligible Actions job, and release-plz skips trusted
+publishing in dry-run mode. A successful no-op run also does not prove registry
+authentication; the exchange must be verified when a real publication is due.
+
+#### Release version policy
+
 While the crate is pre-1.0, feature commits on `main` start a new minor series.
 This is enforced by `features_always_increment_minor` in `release-plz.toml`,
 so the next release after 0.3.0 is 0.4.0, not 0.3.1. Let release-plz regenerate
