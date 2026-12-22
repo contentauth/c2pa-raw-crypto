@@ -275,11 +275,14 @@ that happens to compile.
 
 The pre-1.0 corrections here still require a 0.x release and adoption through
 `c2pa-rs` (or an explicitly recorded equivalent downstream release rehearsal)
-before 1.0 is tagged. The reviewed public API snapshots are a candidate
-baseline, not evidence that 1.0 has shipped. The
-[release checklist](CONTRIBUTING.md#10-release-gate) separates local
-validation from publication, downstream adoption, and final stable-baseline
-approval. No downstream adoption or release is implied by these changes.
+before 1.0 is tagged. The feature-specific snapshots at
+[`cc5247f53d065855de146d3e33962de70a1457d1`](https://github.com/contentauth/c2pa-raw-crypto/tree/cc5247f53d065855de146d3e33962de70a1457d1/.github/public-api)
+are the approved API baseline for the planned 1.0 release, not evidence that
+1.0 has shipped. Later baseline changes require explicit maintainer review.
+The [release checklist](CONTRIBUTING.md#10-release-gate) separates local
+validation from publication, downstream adoption, and verification against the
+approved baseline at the final release revision. No downstream adoption or
+release is implied by these changes.
 
 ### Supported platforms
 
@@ -303,6 +306,9 @@ The crate is also verified on the following platforms. CI runs the full test sui
 * iOS (tested on the `aarch64-apple-ios-sim` simulator; `aarch64-apple-ios` and `x86_64-apple-ios` are build-verified)
 
 * Android (`aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, and `x86_64-linux-android` are build-verified)
+
+Android CI covers no-backend and rust-native-only configurations without
+serde. OpenSSL-enabled Android configurations are not CI-verified.
 
 ## License
 

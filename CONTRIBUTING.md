@@ -69,13 +69,32 @@ cargo +nightly-2026-07-12 public-api --all-features --color never --omit blanket
 
 Review the diff rather than blindly accepting regenerated snapshots.
 Check native-only against `core.txt` as CI does. Toolchain/tool updates must
-be reviewed separately from functional API changes. These snapshots are the
-pre-1.0 contract candidate; review and freeze them at the actual 1.0 release
-commit as the initial stable baseline. A snapshot update does not itself
-authorize a breaking change: after 1.0, removals or incompatible signature,
+be reviewed separately from functional API changes. A snapshot update does not
+itself authorize a breaking change: after 1.0, removals or incompatible signature,
 field, trait-bound, or encoding changes require a major release and migration
 notes. Additive changes require compatibility review too; behavioral contracts
 remain covered by tests and documentation rather than this structural gate.
+
+The approved public API baseline for the planned 1.0 release is the snapshot
+set at merged revision
+[`cc5247f53d065855de146d3e33962de70a1457d1`](https://github.com/contentauth/c2pa-raw-crypto/tree/cc5247f53d065855de146d3e33962de70a1457d1/.github/public-api).
+This approval fixes the intended API surface, not the release date, published
+version, or downstream-adoption status. Its snapshot SHA-256 hashes are:
+
+| Snapshot | Feature configurations | SHA-256 |
+| --- | --- | --- |
+| `core.txt` | No backend without serde; native-only without serde | `28b60ce56cedc3aa2c12bcb4acee9101f0ca3517df25080bc8497a70dc7e1927` |
+| `default.txt` | Default features | `94d83ec069648246fb4ed7ea53a18aff89e2d77dbee3d822a86671c6e27aa2a0` |
+| `openssl.txt` | OpenSSL-only without serde | `4bad50a14fad033ce85c7561b51be994672374852aea00c5269978950df6407e` |
+| `combined.txt` | All features | `4fea5355ac78d46b55a359b773f7d18364bd58c3b42652d290d846fffd822d2f` |
+
+Before 1.0, compare any proposed snapshot change against this immutable
+baseline, explain the compatibility and consumer-migration impact, and obtain
+explicit maintainer approval before replacing the baseline. Do not silently
+rebaseline to make CI green. At the final release revision, verify that the
+snapshots match this approved set or its explicitly approved successor, and
+record the release revision and feature/platform validation evidence.
+After 1.0, apply the major-release and migration-note rules above.
 
 Before opening a pull request, run
 `cargo deny --all-features check bans licenses sources` to check dependency policy.
@@ -153,8 +172,9 @@ tagging 1.0, complete and record the following on the release issue:
 - Confirm supported-platform CI, including MSRV 1.96.0, browser Wasm/WASI
   without OpenSSL, and the documented device build-only targets. Local macOS
   results do not prove other platform support.
-- Review the final API snapshots and contract documentation against the
-  release commit and establish that commit as the initial stable baseline.
+- Compare final API snapshots and contract documentation with the approved
+  baseline (or an explicitly approved successor) and record the actual stable
+  release commit. Baseline approval does not waive final release checks.
   Resolve the milestone issues' remaining evidence requirements explicitly;
   do not infer completion from an implementation commit.
 
