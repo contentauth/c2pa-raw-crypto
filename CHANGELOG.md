@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.5.0](https://github.com/contentauth/c2pa-raw-crypto/compare/v0.4.0...v0.5.0)
+_22 December 2026_
+
+### Added
+
+* [**breaking**] Finalize pre-1.0 crypto contracts and release gates ([#80](https://github.com/contentauth/c2pa-raw-crypto/pull/80))
+
+### Fixed
+
+* Package shared fixtures for sign-validate example tests ([#83](https://github.com/contentauth/c2pa-raw-crypto/pull/83))
+
 ### Changed
 
 * **Breaking:** ES256/ES384/ES512 now bind keys to P-256/P-384/P-521, and
