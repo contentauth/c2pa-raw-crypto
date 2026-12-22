@@ -13,7 +13,10 @@
 
 use openssl::{hash::MessageDigest, pkey::PKey, rsa::Rsa, sign::Verifier};
 
-use crate::{RawSignatureValidationError, RawSignatureValidator, openssl::OpenSslMutex};
+use crate::{
+    RawSignatureValidationError, RawSignatureValidator,
+    openssl::{OpenSslMutex, validators::public_key_from_der},
+};
 
 /// Validate raw signatures with an RSA signature algorithm that
 /// is not supported directly by C2PA. (Some RFC 3161 time stamp
@@ -33,7 +36,13 @@ impl RawSignatureValidator for RsaLegacyValidator {
         pkey: &[u8],
     ) -> Result<(), RawSignatureValidationError> {
         let _openssl = OpenSslMutex::acquire()?;
-        let rsa = Rsa::public_key_from_der(pkey)?;
+        let rsa = public_key_from_der(pkey)?
+            .rsa()
+            .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
+
+        if u32::try_from(sig.len()).ok() != Some(rsa.size()) {
+            return Err(RawSignatureValidationError::InvalidSignature);
+        }
 
         // Rebuild RSA keys to eliminate incompatible values.
         let n = rsa.n().to_owned()?;

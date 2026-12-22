@@ -298,6 +298,49 @@ fn signer_algorithm_key_conformance() {
     }
 }
 
+#[test]
+#[cfg(all(feature = "openssl", not(target_arch = "wasm32")))]
+fn openssl_private_key_format_extensions() {
+    use openssl::{ec::EcKey, pkey::PKey};
+    use zeroize::Zeroizing;
+
+    let ec = include_bytes!("../../tests/fixtures/raw_signature/es256.priv");
+    let rsa = include_bytes!("../../tests/fixtures/raw_signature/ps256.priv");
+
+    let (sec1, pkcs1) = {
+        let _guard = crate::openssl::OpenSslMutex::acquire().unwrap();
+        let sec1 = EcKey::private_key_from_pem(ec)
+            .unwrap()
+            .private_key_to_pem()
+            .unwrap();
+        let pkcs1 = PKey::private_key_from_pem(rsa)
+            .unwrap()
+            .rsa()
+            .unwrap()
+            .private_key_to_pem()
+            .unwrap();
+
+        (Zeroizing::new(sec1), Zeroizing::new(pkcs1))
+    };
+
+    for (alg, key) in [(SigningAlg::Es256, &sec1), (SigningAlg::Ps256, &pkcs1)] {
+        assert!(crate::openssl::signers::signer_from_private_key(key, alg).is_ok());
+
+        #[cfg(feature = "rust_native_crypto")]
+        {
+            assert!(matches!(
+                crate::rust_native::signers::signer_from_private_key(key, alg),
+                Err(RawSignerError::InvalidSigningCredentials(_))
+            ));
+
+            assert!(matches!(
+                signer_from_private_key(key, alg),
+                Err(RawSignerError::InvalidSigningCredentials(_))
+            ));
+        }
+    }
+}
+
 #[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
 const ECDSA_CASES: [(SigningAlg, &[u8], &[u8], usize); 3] = [
     (

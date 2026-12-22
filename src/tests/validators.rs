@@ -21,14 +21,177 @@ use crate::{
 
 const SAMPLE_DATA: &[u8] = b"some sample content to sign";
 
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
+fn assert_validation_errors(
+    validator: &dyn RawSignatureValidator,
+    signature: &[u8],
+    public_key: &[u8],
+) {
+    let mut trailing_key = public_key.to_vec();
+    trailing_key.push(0);
+
+    for key in [
+        b"not a public key".as_slice(),
+        &public_key[..public_key.len() - 1],
+        trailing_key.as_slice(),
+    ] {
+        for sig in [signature, &[]] {
+            assert_eq!(
+                validator.validate(sig, SAMPLE_DATA, key),
+                Err(RawSignatureValidationError::InvalidPublicKey)
+            );
+        }
+    }
+
+    let mut oversized = signature.to_vec();
+    oversized.push(0);
+
+    for sig in [&[], &signature[..signature.len() - 1], oversized.as_slice()] {
+        assert_eq!(
+            validator.validate(sig, SAMPLE_DATA, public_key),
+            Err(RawSignatureValidationError::InvalidSignature)
+        );
+    }
+
+    assert_eq!(
+        validator.validate(signature, b"wrong message", public_key),
+        Err(RawSignatureValidationError::SignatureMismatch)
+    );
+}
+
+#[test]
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
+#[cfg_attr(
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    wasm_bindgen_test
+)]
+fn backend_signing_and_validation_conformance() {
+    use crate::{RawSigner, RawSignerError, signer_from_private_key};
+
+    type SignerFactory =
+        fn(&[u8], SigningAlg) -> Result<Box<dyn RawSigner + Send + Sync>, RawSignerError>;
+    type ValidatorFactory = fn(SigningAlg) -> Option<Box<dyn RawSignatureValidator + Send + Sync>>;
+
+    let backends: &[(&str, SignerFactory, ValidatorFactory)] = &[
+        (
+            "selected",
+            signer_from_private_key,
+            validator_for_signing_alg,
+        ),
+        #[cfg(feature = "rust_native_crypto")]
+        (
+            "native",
+            crate::rust_native::signers::signer_from_private_key,
+            crate::rust_native::validators::validator_for_signing_alg,
+        ),
+        #[cfg(all(feature = "openssl", not(target_arch = "wasm32")))]
+        (
+            "openssl",
+            crate::openssl::signers::signer_from_private_key,
+            crate::openssl::validators::validator_for_signing_alg,
+        ),
+    ];
+
+    let cases: &[(&[SigningAlg], &[u8], &[u8])] = &[
+        (
+            &[SigningAlg::Es256, SigningAlg::Esp256],
+            include_bytes!("../../tests/fixtures/raw_signature/es256.priv"),
+            include_bytes!("../../tests/fixtures/raw_signature/es256.pub_key"),
+        ),
+        (
+            &[SigningAlg::Es384, SigningAlg::Esp384],
+            include_bytes!("../../tests/fixtures/raw_signature/es384.priv"),
+            include_bytes!("../../tests/fixtures/raw_signature/es384.pub_key"),
+        ),
+        (
+            &[SigningAlg::Es512, SigningAlg::Esp512],
+            include_bytes!("../../tests/fixtures/raw_signature/es512.priv"),
+            include_bytes!("../../tests/fixtures/raw_signature/es512.pub_key"),
+        ),
+        (
+            &[SigningAlg::Ed25519],
+            include_bytes!("../../tests/fixtures/raw_signature/ed25519.priv"),
+            include_bytes!("../../tests/fixtures/raw_signature/ed25519.pub_key"),
+        ),
+        (
+            &[SigningAlg::Ps256, SigningAlg::Ps384, SigningAlg::Ps512],
+            include_bytes!("../../tests/fixtures/raw_signature/ps256.priv"),
+            include_bytes!("../../tests/fixtures/raw_signature/ps256.pub_key"),
+        ),
+    ];
+
+    for (algorithms, private, public) in cases {
+        for alg in *algorithms {
+            for (signing_backend, make_signer, _) in backends {
+                let signer = make_signer(private, *alg).unwrap();
+                let signature = signer.sign(SAMPLE_DATA).unwrap();
+                assert_eq!(signer.alg(), *alg);
+                assert!(signature.len() <= signer.max_signature_size());
+
+                for (validating_backend, _, make_validator) in backends {
+                    let validator = make_validator(*alg).unwrap();
+                    assert_eq!(
+                        validator.validate(&signature, SAMPLE_DATA, public),
+                        Ok(()),
+                        "{alg}: {signing_backend} -> {validating_backend}"
+                    );
+                    assert_validation_errors(validator.as_ref(), &signature, public);
+
+                    for (_, _, wrong_public) in cases {
+                        if wrong_public != public {
+                            assert_eq!(
+                                validator.validate(&signature, SAMPLE_DATA, wrong_public),
+                                Err(RawSignatureValidationError::InvalidPublicKey),
+                                "{alg}: {validating_backend}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
+#[cfg_attr(
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    wasm_bindgen_test
+)]
+fn legacy_rsa_error_conformance() {
+    use crate::oids::*;
+
+    for (oid, public, signature) in [
+        (
+            &SHA256_WITH_RSAENCRYPTION_OID,
+            include_bytes!("../../tests/fixtures/raw_signature/legacy/rs256.pub_key").as_slice(),
+            include_bytes!("../../tests/fixtures/raw_signature/legacy/rs256.raw_sig").as_slice(),
+        ),
+        (
+            &SHA384_WITH_RSAENCRYPTION_OID,
+            include_bytes!("../../tests/fixtures/raw_signature/legacy/rs384.pub_key").as_slice(),
+            include_bytes!("../../tests/fixtures/raw_signature/legacy/rs384.raw_sig").as_slice(),
+        ),
+        (
+            &SHA512_WITH_RSAENCRYPTION_OID,
+            include_bytes!("../../tests/fixtures/raw_signature/legacy/rs512.pub_key").as_slice(),
+            include_bytes!("../../tests/fixtures/raw_signature/legacy/rs512.raw_sig").as_slice(),
+        ),
+    ] {
+        let validator = validator_for_sig_and_hash_algs(oid, &SHA256_OID).unwrap();
+        validator.validate(signature, SAMPLE_DATA, public).unwrap();
+        assert_validation_errors(validator.as_ref(), signature, public);
+    }
+}
+
 /// Unwraps the validator when a crypto backend is compiled in.
 ///
 /// When neither the `rust_native_crypto` nor the `openssl` feature is enabled,
 /// no validator is available: asserts that none was returned and yields `None`
 /// so the test can stop early.
 fn check_validator(
-    validator: Option<Box<dyn RawSignatureValidator>>,
-) -> Option<Box<dyn RawSignatureValidator>> {
+    validator: Option<Box<dyn RawSignatureValidator + Send + Sync>>,
+) -> Option<Box<dyn RawSignatureValidator + Send + Sync>> {
     #[cfg(any(feature = "rust_native_crypto", feature = "openssl"))]
     {
         Some(validator.unwrap())

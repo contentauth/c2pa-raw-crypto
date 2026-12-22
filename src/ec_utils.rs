@@ -22,7 +22,10 @@ use crate::{
     oids::{EC_PUBLICKEY_OID, PRIME256V1_OID, SECP384R1_OID, SECP521R1_OID},
 };
 
-/// NIST curves supported by `EcdsaValidator`.
+/// NIST curves supported by the built-in ECDSA signers and validators.
+///
+/// This enum is intentionally exhaustive for the three supported curves.
+/// Adding a curve variant requires a breaking release.
 pub enum EcdsaCurve {
     /// NIST curve P-256
     P256,
@@ -75,10 +78,10 @@ pub fn parse_ec_der_sig(data: &[u8]) -> Option<EcSigComps<'_>> {
 
 /// The `r` and `s` integer components of an ECDSA signature.
 pub struct EcSigComps<'a> {
-    /// The `r` component, as big-endian bytes.
+    /// The `r` INTEGER content octets, including any DER sign-padding byte.
     pub r: &'a [u8],
 
-    /// The `s` component, as big-endian bytes.
+    /// The `s` INTEGER content octets, including any DER sign-padding byte.
     pub s: &'a [u8],
 }
 
@@ -141,6 +144,11 @@ fn read_der_length(input: &[u8]) -> Option<(usize, usize)> {
 /// `sig_len` must be 64 (P-256), 96 (P-384), or 132 (P-521). Only canonical
 /// DER sign padding is removed; components exceeding the curve's field size
 /// are rejected, never truncated. Scalar validity is checked by validators.
+///
+/// For compatibility this conversion reports malformed DER, oversized
+/// components, and unsupported lengths as [`RawSignerError::InternalError`].
+/// Its diagnostic message is not a stable identifier. Validators map conversion
+/// failures to [`crate::RawSignatureValidationError::InvalidSignature`].
 pub fn der_to_p1363(data: &[u8], sig_len: usize) -> Result<Vec<u8>, RawSignerError> {
     let p = parse_ec_der_sig(data)
         .ok_or_else(|| RawSignerError::InternalError("invalid DER signature".to_string()))?;
@@ -209,6 +217,10 @@ pub fn ec_curve_from_public_key_der(public_key: &[u8]) -> Option<EcdsaCurve> {
 pub fn ec_curve_from_private_key_der(private_key: &[u8]) -> Option<EcdsaCurve> {
     use pkcs8::der::Decode;
     let ec_key = PrivateKeyInfo::from_der(private_key).ok()?;
+
+    if ec_key.algorithm.oid.as_bytes() != EC_PUBLICKEY_OID.as_bytes() {
+        return None;
+    }
 
     let p256_oid = pkcs8::ObjectIdentifier::from_bytes(PRIME256V1_OID.as_bytes()).ok()?;
     let p384_oid = pkcs8::ObjectIdentifier::from_bytes(SECP384R1_OID.as_bytes()).ok()?;
@@ -471,6 +483,20 @@ mod tests {
     #[test]
     fn ec_curve_from_private_key_der_rejects_garbage() {
         assert!(ec_curve_from_private_key_der(&[0x00, 0x01, 0x02]).is_none());
+    }
+
+    #[test]
+    fn ec_curve_from_private_key_der_requires_ec_algorithm() {
+        let pem = include_str!("../tests/fixtures/raw_signature/es256.priv");
+        let (_, document) = pkcs8::der::SecretDocument::from_pem(pem).unwrap();
+        let mut der = document.as_bytes().to_vec();
+        let oid = EC_PUBLICKEY_OID.as_bytes();
+        let index = der
+            .windows(oid.len())
+            .position(|bytes| bytes == oid)
+            .unwrap();
+        der[index + oid.len() - 1] ^= 1;
+        assert!(ec_curve_from_private_key_der(&der).is_none());
     }
 
     // PEM decoding needs the `pem` feature enabled by the rust-native deps.

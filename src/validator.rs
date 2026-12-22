@@ -21,6 +21,10 @@ use crate::{Oid, SigningAlg};
 /// IMPORTANT: This signature is typically embedded in a wrapper provided by
 /// another signature mechanism. In the C2PA ecosystem, this wrapper is
 /// typically COSE, but `RawSignatureValidator` does not implement COSE.
+///
+/// External implementations are supported without thread-safety requirements.
+/// Built-in factories return `Send + Sync` objects. No algorithm-introspection
+/// method is required: callers retain the algorithm used to select a validator.
 pub trait RawSignatureValidator {
     /// Returns `Ok(())` if the signature `sig` is valid for the raw content
     /// `data` and the public key `public_key`.
@@ -47,7 +51,9 @@ pub trait RawSignatureValidator {
 /// which crate features were enabled. Returns `None` if no validator is
 /// available for `alg` (including when no cryptography backend was enabled at
 /// build time).
-pub fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignatureValidator>> {
+pub fn validator_for_signing_alg(
+    alg: SigningAlg,
+) -> Option<Box<dyn RawSignatureValidator + Send + Sync>> {
     #[cfg(feature = "rust_native_crypto")]
     {
         crate::rust_native::validators::validator_for_signing_alg(alg)
@@ -59,7 +65,7 @@ pub fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignature
         not(feature = "rust_native_crypto")
     ))]
     {
-        return crate::openssl::validators::validator_for_signing_alg(alg);
+        crate::openssl::validators::validator_for_signing_alg(alg)
     }
 
     #[cfg(not(any(
@@ -82,7 +88,7 @@ pub fn validator_for_signing_alg(alg: SigningAlg) -> Option<Box<dyn RawSignature
 pub fn validator_for_sig_and_hash_algs(
     sig_alg: &Oid,
     hash_alg: &Oid,
-) -> Option<Box<dyn RawSignatureValidator>> {
+) -> Option<Box<dyn RawSignatureValidator + Send + Sync>> {
     #[cfg(feature = "rust_native_crypto")]
     {
         crate::rust_native::validators::validator_for_sig_and_hash_algs(
@@ -97,10 +103,10 @@ pub fn validator_for_sig_and_hash_algs(
         not(feature = "rust_native_crypto")
     ))]
     {
-        return crate::openssl::validators::validator_for_sig_and_hash_algs(
+        crate::openssl::validators::validator_for_sig_and_hash_algs(
             sig_alg.as_bytes(),
             hash_alg.as_bytes(),
-        );
+        )
     }
 
     #[cfg(not(any(
@@ -114,6 +120,17 @@ pub fn validator_for_sig_and_hash_algs(
 }
 
 /// Describes errors that can be identified when validating a raw signature.
+///
+/// Built-in validators check the public key before the signature. Malformed,
+/// unsupported, or algorithm-incompatible keys produce `InvalidPublicKey`;
+/// malformed signature encodings or invalid ECDSA scalars produce
+/// `InvalidSignature`. Well-formed signatures that fail verification produce
+/// `SignatureMismatch`. Unexpected backend failures use `CryptoLibraryError`.
+///
+/// String payloads are diagnostic text, not stable identifiers. Equality
+/// includes the entire payload; backend source errors are retained as text,
+/// not as a source chain. Factory-level algorithm unavailability is reported
+/// with `None`, rather than the `UnsupportedAlgorithm` validation variant.
 #[derive(Debug, Eq, Error, PartialEq)]
 #[non_exhaustive]
 pub enum RawSignatureValidationError {

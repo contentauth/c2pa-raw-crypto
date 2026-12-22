@@ -33,7 +33,10 @@ impl RawSignatureValidator for Ed25519Validator {
             return Err(RawSignatureValidationError::InvalidPublicKey);
         }
 
-        let public_key = spki.subject_public_key.raw_bytes();
+        let public_key = spki
+            .subject_public_key
+            .as_bytes()
+            .ok_or(RawSignatureValidationError::InvalidPublicKey)?;
         if public_key.len() != PUBLIC_KEY_LENGTH {
             return Err(RawSignatureValidationError::InvalidPublicKey);
         }
@@ -43,6 +46,10 @@ impl RawSignatureValidator for Ed25519Validator {
 
         let vk = VerifyingKey::from_bytes(&public_key_slice)
             .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
+
+        if vk.is_weak() {
+            return Err(RawSignatureValidationError::InvalidPublicKey);
+        }
 
         let ed_sig = Signature::from_slice(sig)
             .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
@@ -132,7 +139,7 @@ mod tests {
             Ed25519Validator {}
                 .validate(&forged_sig, SAMPLE_DATA, &spki)
                 .unwrap_err(),
-            RawSignatureValidationError::SignatureMismatch
+            RawSignatureValidationError::InvalidPublicKey
         );
     }
 

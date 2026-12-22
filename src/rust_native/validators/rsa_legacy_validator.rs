@@ -12,15 +12,16 @@
 // each license.
 
 use rsa::{
-    PublicKey,
-    pkcs1::DecodeRsaPublicKey,
     pkcs1v15::{Signature, VerifyingKey},
     sha2::{Sha256, Sha384, Sha512},
     signature::Verifier,
+    traits::PublicKeyParts,
 };
-use spki::SubjectPublicKeyInfoRef;
 
-use crate::{RawSignatureValidationError, RawSignatureValidator};
+use crate::{
+    RawSignatureValidationError, RawSignatureValidator,
+    rust_native::validators::rsa_public_key_from_der,
+};
 
 /// Validates raw signatures with an RSA signature algorithm that is
 /// not supported directly by C2PA. (Some RFC 3161 time stamp providers
@@ -38,16 +39,15 @@ impl RawSignatureValidator for RsaLegacyValidator {
         data: &[u8],
         public_key: &[u8],
     ) -> Result<(), RawSignatureValidationError> {
+        let public_key = rsa_public_key_from_der(public_key)?;
+
+        if sig.len() != public_key.size() {
+            return Err(RawSignatureValidationError::InvalidSignature);
+        }
+
         let signature: Signature = sig
             .try_into()
             .map_err(|_| RawSignatureValidationError::InvalidSignature)?;
-
-        let spki = SubjectPublicKeyInfoRef::try_from(public_key)
-            .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
-
-        // rsa 0.10 (RUSTSEC-2023-0071 fixed) decodes PKCS#1 itself.
-        let public_key = PublicKey::from_pkcs1_der(spki.subject_public_key.raw_bytes())
-            .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
 
         let result = match self {
             Self::Rsa256 => {

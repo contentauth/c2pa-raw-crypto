@@ -15,17 +15,16 @@ use std::cmp::Ordering;
 
 use openssl::{
     bn::{BigNum, BigNumContext},
-    ec::EcKey,
     ecdsa::EcdsaSig,
     hash::MessageDigest,
     nid::Nid,
-    pkey::PKey,
     sign::Verifier,
 };
 
 use crate::{
-    RawSignatureValidationError, RawSignatureValidator, ec_utils::der_to_p1363,
-    openssl::OpenSslMutex,
+    RawSignatureValidationError, RawSignatureValidator,
+    ec_utils::der_to_p1363,
+    openssl::{OpenSslMutex, validators::public_key_from_der},
 };
 
 /// Validates raw signatures with one of the ECDSA signature algorithms.
@@ -58,7 +57,9 @@ impl RawSignatureValidator for EcdsaValidator {
     ) -> Result<(), RawSignatureValidationError> {
         let _openssl = OpenSslMutex::acquire()?;
 
-        let public_key = EcKey::public_key_from_der(public_key)
+        let key = public_key_from_der(public_key)?;
+        let public_key = key
+            .ec_key()
             .map_err(|_| RawSignatureValidationError::InvalidPublicKey)?;
 
         let required_curve = match self {
@@ -96,8 +97,6 @@ impl RawSignatureValidator for EcdsaValidator {
         }
 
         let sig_der = EcdsaSig::from_private_components(r, s)?.to_der()?;
-        let key = PKey::from_ec_key(public_key)?;
-
         let mut verifier = match self {
             Self::Es256 | Self::Esp256 => Verifier::new(MessageDigest::sha256(), &key)?,
             Self::Es384 | Self::Esp384 => Verifier::new(MessageDigest::sha384(), &key)?,
