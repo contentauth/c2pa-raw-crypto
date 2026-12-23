@@ -64,7 +64,7 @@ jobs:
 
       - name: Install cargo-llvm-cov
         if: matrix.rust_version == 'stable'
-        uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-llvm-cov
 
